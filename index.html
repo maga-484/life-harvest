@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#0d1117" />
-<title>Life Harvest v7.1 — Balanced Economy & Lab</title>
+<title>Life Harvest v7.2 — Onboarding & Lab</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -81,7 +81,6 @@
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 5px 9px; flex-shrink: 0;
   }
   body.mode-hunter-p1 .hud, body.mode-hunter-p2 .hud { border-color: var(--hunter); box-shadow: 0 0 18px rgba(255, 46, 136, 0.25) inset; }
-
   .score-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .score-box.p2 { text-align: right; }
   .label { font-size: clamp(8px, 1.8vw, 10px); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -130,6 +129,43 @@
   }
   .record-box { font-size: clamp(10px, 2.4vw, 12px); color: var(--scrap); background: var(--panel); border: 1px dashed var(--scrap); border-radius: 8px; padding: 5px 10px; line-height: 1.4; }
   .record-box b { color: var(--text); }
+
+  /* Pantalla de primera visita */
+  .first-visit-icons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; max-width: 560px; margin: 6px 0; }
+  .fv-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    width: 140px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .fv-icon { font-size: 32px; line-height: 1; }
+  .fv-title { font-size: 12px; font-weight: 800; color: var(--text); }
+  .fv-desc { font-size: 10px; color: var(--muted); line-height: 1.3; }
+
+  /* Onboarding interactivo */
+  .tutorial-hud {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: none; justify-content: center; pointer-events: none; z-index: 5;
+  }
+  .tutorial-hud.visible { display: flex; }
+  .tutorial-box {
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    border: 1px solid var(--p1); border-radius: 12px; padding: 6px 10px;
+    display: flex; align-items: center; gap: 10px; pointer-events: auto;
+    max-width: 520px; width: 100%;
+  }
+  .tut-step { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .tut-step.done { color: var(--cell); font-weight: 800; }
+  .tut-step.active { color: var(--text); font-weight: 800; }
+  .tut-dot {
+    width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 10px;
+  }
+  .tut-step.done .tut-dot { border-color: var(--cell); color: var(--cell); }
+  .tut-step.active .tut-dot { border-color: var(--p1); color: var(--p1); }
+  .tut-skip {
+    margin-left: auto; font-size: 10px; padding: 3px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .tut-skip:hover { color: var(--text); border-color: var(--muted); }
 
   /* Modal Laboratorio */
   .lab-grid {
@@ -204,9 +240,37 @@
       <div class="floating-joy" id="floatingJoy"><div class="floating-knob" id="floatingKnob"></div></div>
       <button class="attack-btn" id="attackBtn">ATACAR</button>
 
+      <!-- ONBOARDING HUD -->
+      <div class="tutorial-hud" id="tutorialHud">
+        <div class="tutorial-box">
+          <div class="tut-step" id="tut1"><span class="tut-dot" id="tutDot1">1</span> Arrastrá para moverte</div>
+          <div class="tut-step" id="tut2"><span class="tut-dot" id="tutDot2">2</span> Juntá 3 restos</div>
+          <div class="tut-step" id="tut3"><span class="tut-dot" id="tutDot3">3</span> Agarrá la 🍒</div>
+          <button class="tut-skip" id="tutSkipBtn">Saltar</button>
+        </div>
+      </div>
+
+      <!-- PRIMERA VISITA -->
+      <div class="overlay hidden" id="firstVisitOverlay">
+        <h1>LIFE <span>HARVEST</span> v7.2</h1>
+        <p class="subtitle">
+          <b>Matá células verdes</b>, <b>juntá restos amarillos</b> y cuidate de las <b>rojas hostiles</b>. Con la <b>🍒 cereza</b> activás el <b>Modo Caníbal</b> y le robás puntos al bot.
+        </p>
+        <div class="first-visit-icons">
+          <div class="fv-card"><div class="fv-icon">🖱️</div><div class="fv-title">Arrastrá</div><div class="fv-desc">Movete por la grilla arrastrando el dedo o el mouse.</div></div>
+          <div class="fv-card"><div class="fv-icon">🟩</div><div class="fv-title">Matá / Juntá</div><div class="fv-desc">Atacá células verdes y recogé los restos amarillos. Rojo te aturde.</div></div>
+          <div class="fv-card"><div class="fv-icon">🍒</div><div class="fv-title">Cereza</div><div class="fv-desc">Activá el Modo Caníbal y robale 3 puntos al bot.</div></div>
+        </div>
+        <div class="controls-row">
+          <button class="primary" id="fvPlayBtn">JUGAR YA</button>
+          <button class="bio-btn" id="fvLabBtn">🧪 Ver Lab</button>
+        </div>
+        <p class="subtitle">En la primera ronda te voy guiando paso a paso.</p>
+      </div>
+
       <!-- MENÚ -->
-      <div class="overlay" id="menu">
-        <h1>LIFE <span>HARVEST</span> v7.1</h1>
+      <div class="overlay hidden" id="menu">
+        <h1>LIFE <span>HARVEST</span> v7.2</h1>
         <div class="bio-pill" id="menuBio">🪙 Biomasa: 0</div>
         <p class="subtitle">
           <b>Arrastrá en cualquier parte</b> para moverte. Encadená restos (<b>3→x2 · 6→x3 · 10→x4</b>) y usá la <b>Biomasa</b> en el <b>Laboratorio</b> para mejorar tus habilidades y desbloquear skins.
@@ -232,7 +296,7 @@
         <div class="record-box" id="recordBox">Récord: —</div>
       </div>
 
-      <!-- LABORATORIO (TIENDA) -->
+      <!-- LABORATORIO -->
       <div class="overlay hidden" id="labOverlay">
         <h1>🧪 <span>LABORATORIO</span></h1>
         <div class="bio-pill" id="labBio">🪙 Biomasa: 0</div>
@@ -293,11 +357,10 @@
   const CELEBRATION_TIME = 6.0, CANNIBAL_BITE_COOLDOWN = 0.6, CANNIBAL_STEAL = 3, CANNIBAL_STUN = 1.2;
   const BOUNCE_TILES = 2.6, BOUNCE_DECAY = 7.5, SCRAP_SLOW = 0.28;
 
-  // === ECONOMÍA PERSISTENTE (v7.1 balanceada) ===
   const UPGRADE_DEF = {
-    magnet:    { name: '🧲 Imán de Restos',   desc: 'Atrae restos amarillos cercanos (radio 1.25→1.95).', max: 3, costs: [40, 90, 180] },
+    magnet:    { name: '🧲 Imán de Restos',   desc: 'Atrae restos a 1 / 1.5 / 2 celdas de distancia.', max: 3, costs: [40, 90, 180] },
     comboTime: { name: '⏳ Ventana de Combo', desc: 'Extiende la ventana de combo (+0.5s por nivel).',   max: 3, costs: [50, 110, 220] },
-    shield:    { name: '🛡 Escudo Anti-Roja', desc: 'Bloquea choques con células hostiles sin aturdir.', max: 2, costs: [80, 200] },
+    shield:    { name: '🛡 Escudo Anti-Roja', desc: 'Bloquea 1 choque con hostil por nivel sin aturdir.', max: 2, costs: [80, 200] },
     cherryEco: { name: '🍒 Eco de Cereza',    desc: 'Extiende el Modo Caníbal (+2s por nivel).',         max: 3, costs: [70, 150, 300] }
   };
   const SKIN_DEF = [
@@ -309,7 +372,8 @@
   const DEFAULT_SAVE = {
     bio: 0, totalGames: 0, totalWins: 0, totalScraps: 0, record: null,
     upgrades: { magnet: 0, comboTime: 0, shield: 0, cherryEco: 0 },
-    skins: ['default'], activeSkin: 'default'
+    skins: ['default'], activeSkin: 'default',
+    firstVisitDone: false, tutorialDone: false
   };
 
   function loadSave() {
@@ -325,6 +389,52 @@
   }
   function writeSave() { localStorage.setItem('lh-save', JSON.stringify(save)); }
   let save = loadSave();
+
+  // === ESTADO DEL TUTORIAL INTERACTIVO ===
+  let tutorial = {
+    active: false,
+    step: 0,            // 0 = mover, 1 = juntar 3 restos, 2 = cereza
+    moveProgress: 0,
+    scrapProgress: 0,
+    cherryDone: false
+  };
+
+  function startTutorial() {
+    if (save.tutorialDone) return;
+    tutorial.active = true;
+    tutorial.step = 0;
+    tutorial.moveProgress = 0;
+    tutorial.scrapProgress = 0;
+    tutorial.cherryDone = false;
+    renderTutorialHud();
+    document.getElementById('tutorialHud').classList.add('visible');
+  }
+  function finishTutorial(skipped = false) {
+    tutorial.active = false;
+    save.tutorialDone = true;
+    writeSave();
+    document.getElementById('tutorialHud').classList.remove('visible');
+    if (!skipped) addFloat(p1.x, p1.y - 1, '¡TUTORIAL LISTO!', cssVar('--cell'));
+  }
+  function advanceTutorialTo(step) {
+    if (!tutorial.active) return;
+    if (step <= tutorial.step) return;
+    tutorial.step = step;
+    renderTutorialHud();
+    if (tutorial.step >= 3) {
+      finishTutorial();
+    }
+  }
+  function renderTutorialHud() {
+    const s1 = document.getElementById('tut1'), s2 = document.getElementById('tut2'), s3 = document.getElementById('tut3');
+    const d1 = document.getElementById('tutDot1'), d2 = document.getElementById('tutDot2'), d3 = document.getElementById('tutDot3');
+    [ [s1,d1,0], [s2,d2,1], [s3,d3,2] ].forEach(([el, dot, idx]) => {
+      el.classList.remove('done','active');
+      dot.textContent = (idx + 1);
+      if (tutorial.step > idx) { el.classList.add('done'); dot.textContent = '✓'; }
+      else if (tutorial.step === idx) { el.classList.add('active'); }
+    });
+  }
 
   function getComboWindow(p) { return p === p1 ? 1.5 + save.upgrades.comboTime * 0.5 : 1.5; }
   function getCannibalDuration(p) { return p === p1 ? 12.0 + save.upgrades.cherryEco * 2.0 : 12.0; }
@@ -560,6 +670,10 @@
       addRing(cherry.x, cherry.y, cssVar('--cherry'), 2.2);
       addFloat(cherry.x, cherry.y, '¡CANÍBAL!', cssVar('--cherry'));
       beep(700, 0.15, 'sine', 0.1, 1100); vibrate(50); flash = 0.5;
+      if (p === p1 && tutorial.active && tutorial.step === 2) {
+        tutorial.cherryDone = true;
+        advanceTutorialTo(3);
+      }
     }
   }
 
@@ -595,7 +709,7 @@
   function applyMagnet(p) {
     const lvl = save.upgrades.magnet;
     if (p !== p1 || lvl <= 0) return;
-    const lim = 0.9 + lvl * 0.35; // nv1=1.25, nv2=1.60, nv3=1.95
+    const lim = 0.9 + lvl * 0.35;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       if (!dx && !dy) continue;
       const nx = p.x + dx, ny = p.y + dy;
@@ -646,6 +760,12 @@
     spawnParticles(x, y, cssVar('--scrap'), 8, 1.0);
     addFloat(x, y, `+${p.combo}`, p.combo > 1 ? cssVar('--scrap') : p.color);
     beep(520 + p.combo * 110, 0.08, 'sine', 0.07, 760 + p.combo * 110);
+
+    // Tutorial: juntar 3 restos
+    if (p === p1 && tutorial.active) {
+      tutorial.scrapProgress++;
+      if (tutorial.step === 1 && tutorial.scrapProgress >= 3) advanceTutorialTo(2);
+    }
     return true;
   }
 
@@ -704,6 +824,12 @@
       spawnParticles(nx, ny, cssVar('--cell'), 5, 0.9); beep(300, 0.04, 'square', 0.03, 180);
     }
     applyMagnet(p);
+
+    // Tutorial: mover 3 tiles
+    if (p === p1 && tutorial.active && tutorial.step === 0) {
+      tutorial.moveProgress++;
+      if (tutorial.moveProgress >= 3) advanceTutorialTo(1);
+    }
   }
 
   let moveTimer1 = 0, botTimer = 0;
@@ -786,6 +912,9 @@
     if (!cherry.active) { cherry.cooldown -= dt; if (cherry.cooldown <= 0) spawnCherry(); }
     else { tryPickCherry(p1); tryPickCherry(p2); }
 
+    // Tutorial: si se acaba la ronda sin llegar al paso 3, se cierra igual
+    if (tutorial.active && timeLeft <= 2) finishTutorial(true);
+
     lastTick += dt; if (lastTick >= 0.38) { lastTick = 0; stepConway(); }
     particles.forEach(pt => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; });
     particles = particles.filter(pt => pt.life > 0);
@@ -840,6 +969,22 @@
       ctx.save(); ctx.fillStyle = cssVar('--cherry'); ctx.shadowColor = cssVar('--cherry'); ctx.shadowBlur = 16;
       ctx.beginPath(); ctx.arc(cx, cy, 7 * pulse, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       ctx.fillStyle = cssVar('--cell'); ctx.fillRect(cx - 1, cy - 10, 2, 4);
+
+      // Flecha pulsante hacia la cereza si el tutorial está en el paso 3
+      if (tutorial.active && tutorial.step === 2) {
+        const px = p1.x * CELL + CELL / 2, py = p1.y * CELL + CELL / 2;
+        const ang = Math.atan2(cy - py, cx - px);
+        const dist = Math.hypot(cx - px, cy - py);
+        if (dist > 30) {
+          const ax = px + Math.cos(ang) * 28, ay = py + Math.sin(ang) * 28;
+          ctx.save();
+          ctx.translate(ax, ay); ctx.rotate(ang);
+          ctx.fillStyle = cssVar('--cherry');
+          ctx.globalAlpha = 0.7 + Math.sin(now / 150) * 0.3;
+          ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
     }
 
     [p1, p2].forEach(p => {
@@ -912,7 +1057,7 @@
 
   function loop(ts) { const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016); lastFrame = ts; update(dt); draw(); requestAnimationFrame(loop); }
 
-  function startGame() {
+  function startGame(withTutorial = false) {
     initAudio(); resizeCanvas(); mode = document.getElementById('modeSelect').value;
     p1.x = Math.floor(COLS * 0.2); p1.y = Math.floor(ROWS / 2); p1.score = 0; p1.combo = 0; p1.comboCount = 0; p1.comboTimer = 0; p1.stun = 0;
     p1.maxCombo = 0; p1.kills = 0; p1.scraps = 0; p1.cannibalTimer = 0; p1.biteCd = 0; p1.bites = 0;
@@ -926,12 +1071,15 @@
     celebration = { active: false, timer: 0, winner: null };
     document.getElementById('pauseOverlay').classList.add('hidden');
     document.getElementById('menu').classList.add('hidden');
+    document.getElementById('firstVisitOverlay').classList.add('hidden');
     document.getElementById('labOverlay').classList.add('hidden');
     document.getElementById('endScreen').classList.add('hidden');
     initGrid(); running = true; beep(440, 0.1, 'triangle', 0.08, 660);
+    if (withTutorial) startTutorial();
   }
 
   function endGame() {
+    if (tutorial.active) finishTutorial(true);
     const won = p1.score > p2.score;
     const isNewRecord = !save.record || p1.score > save.record.score;
     if (isNewRecord) {
@@ -966,7 +1114,8 @@
   }
 
   function togglePause() { if (!running) return; paused = !paused; document.getElementById('pauseOverlay').classList.toggle('hidden', !paused); }
-  function openLab() { renderLab(); document.getElementById('menu').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('labOverlay').classList.remove('hidden'); }
+  function openLab() { renderLab(); document.getElementById('menu').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('firstVisitOverlay').classList.add('hidden'); document.getElementById('labOverlay').classList.remove('hidden'); }
+  function openMenu() { document.getElementById('menu').classList.remove('hidden'); document.getElementById('firstVisitOverlay').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); }
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -978,7 +1127,7 @@
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
   wrap.addEventListener('pointerdown', e => {
-    if (!running || paused || e.target.closest('button, select, .overlay, .pause-overlay')) return;
+    if (!running || paused || e.target.closest('button, select, .overlay, .pause-overlay, .tutorial-box')) return;
     if (joyPointerId !== null) return;
     joyPointerId = e.pointerId;
     const rect = wrap.getBoundingClientRect();
@@ -1001,8 +1150,17 @@
   document.getElementById('attackBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (running && !paused) attack(p1); });
   if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.getElementById('attackBtn').classList.add('active');
 
-  document.getElementById('startBtn').onclick = startGame;
-  document.getElementById('replayBtn').onclick = startGame;
+  document.getElementById('startBtn').onclick = () => startGame(false);
+  document.getElementById('replayBtn').onclick = () => startGame(false);
+  document.getElementById('fvPlayBtn').onclick = () => {
+    save.firstVisitDone = true; writeSave();
+    startGame(true);
+  };
+  document.getElementById('fvLabBtn').onclick = () => {
+    save.firstVisitDone = true; writeSave();
+    openLab();
+  };
+  document.getElementById('tutSkipBtn').onclick = () => finishTutorial(true);
   document.getElementById('openLabBtn').onclick = openLab;
   document.getElementById('endLabBtn').onclick = openLab;
   document.getElementById('closeLabBtn').onclick = () => { document.getElementById('labOverlay').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
@@ -1010,7 +1168,7 @@
     if (!confirm('¿Borrar toda tu Biomasa, mejoras, skins y récord?')) return;
     save = structuredClone(DEFAULT_SAVE); writeSave(); applyTheme(); renderLab();
   };
-  document.getElementById('menuBtn').onclick = () => { document.getElementById('endScreen').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
+  document.getElementById('menuBtn').onclick = openMenu;
   document.getElementById('resumeBtn').onclick = togglePause;
   document.getElementById('pauseBtn').onclick = togglePause;
   document.getElementById('quitBtn').onclick = () => { paused = false; running = false; celebration.active = false; document.getElementById('pauseOverlay').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
@@ -1032,6 +1190,14 @@
   hBtns.none.onclick = () => setHunter('none'); hBtns.p1.onclick = () => setHunter('p1'); hBtns.p2.onclick = () => setHunter('p2');
 
   applyTheme(); setHunter('none'); renderBioAndRecord(); resizeCanvas(); initGrid(); updateHUD(); draw(); requestAnimationFrame(loop);
+
+  // Arranque: si es primera visita, mostrar pantalla de bienvenida; si no, menú
+  if (!save.firstVisitDone) {
+    document.getElementById('firstVisitOverlay').classList.remove('hidden');
+    document.getElementById('menu').classList.add('hidden');
+  } else {
+    document.getElementById('menu').classList.remove('hidden');
+  }
 })();
 </script>
 </body>
