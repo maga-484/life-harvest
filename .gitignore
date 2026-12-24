@@ -1,4 +1,6 @@
-*
-!index.html
-!readme.md
-!.gitignore
+# Pruebas, simulaciones y métricas locales
+previos/
+*.csv
+*.xls
+*.xlsx
+*.py
