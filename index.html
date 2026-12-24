@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#0d1117" />
-<title>Life Harvest v5 — Conway Action 1P vs Bot</title>
+<title>Life Harvest v7.1 — Balanced Economy & Lab</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -46,13 +46,31 @@
     --cherry: #d6245a;
     --hunter: #c4146a;
   }
+  body.skin-gameboy {
+    --bg: #0f380f;
+    --panel: #1f4f1f;
+    --border: #8bac0f;
+    --text: #9bbc0f;
+    --muted: #6e8f14;
+    --board-bg: #0b2b0b;
+    --board-danger: #1b3b0b;
+    --grid-line: rgba(139, 172, 15, 0.18);
+    --grid-danger: rgba(155, 188, 15, 0.3);
+    --p1: #9bbc0f;
+    --p2: #8bac0f;
+    --cell: #8bac0f;
+    --hostile: #d7f25a;
+    --scrap: #e6ff70;
+    --cherry: #ffffff;
+    --hunter: #d7f25a;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, monospace; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg); }
   body {
     color: var(--text);
     display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
     padding: calc(4px + var(--safe-top)) calc(4px + var(--safe-right)) calc(4px + var(--safe-bottom)) calc(4px + var(--safe-left));
-    user-select: none; touch-action: manipulation;
+    user-select: none; touch-action: none;
     transition: background 0.25s, color 0.25s;
   }
   body.mode-hunter-p1, body.mode-hunter-p2 { background: var(--board-danger); }
@@ -61,27 +79,26 @@
   .hud {
     width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px;
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 5px 9px; flex-shrink: 0;
-    transition: background 0.25s, border-color 0.25s;
   }
   body.mode-hunter-p1 .hud, body.mode-hunter-p2 .hud { border-color: var(--hunter); box-shadow: 0 0 18px rgba(255, 46, 136, 0.25) inset; }
 
   .score-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .score-box.p2 { text-align: right; }
-  .label { font-size: clamp(8px, 1.5vw, 10px); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .score { font-size: clamp(16px, 4vw, 22px); font-weight: 800; line-height: 1; }
+  .label { font-size: clamp(8px, 1.8vw, 10px); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .score { font-size: clamp(16px, 4.2vw, 22px); font-weight: 800; line-height: 1; }
   .p1 .score { color: var(--p1); }
   .p2 .score { color: var(--p2); }
-  .combo { font-size: clamp(8px, 1.7vw, 11px); font-weight: 700; color: var(--scrap); min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .combo { font-size: clamp(8px, 2vw, 11px); font-weight: 700; color: var(--scrap); min-height: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .timer-box { text-align: center; min-width: 68px; }
   .timer { font-size: clamp(17px, 4.5vw, 24px); font-weight: 900; letter-spacing: 0.04em; }
-  .time-bar-wrap { width: clamp(64px, 13vw, 100px); height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 2px auto 0; }
+  .time-bar-wrap { width: clamp(64px, 15vw, 100px); height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 2px auto 0; }
   .time-bar { height: 100%; width: 100%; background: var(--cell); transition: width 0.1s linear, background 0.3s; }
 
   .stage-area { flex: 1 1 auto; width: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .canvas-wrap {
-    position: relative; width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+    position: relative; width: 100%; height: 100%;
     border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--board-bg);
-    transition: background 0.25s, border-color 0.25s;
+    touch-action: none; transition: background 0.25s, border-color 0.25s;
   }
   body.mode-hunter-p1 .canvas-wrap, body.mode-hunter-p2 .canvas-wrap {
     border-color: var(--hunter); box-shadow: 0 0 40px rgba(255, 20, 70, 0.3) inset; background: var(--board-danger);
@@ -90,72 +107,83 @@
 
   .overlay {
     position: absolute; inset: 0;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-    gap: 8px; padding: 12px; overflow-y: auto; z-index: 7;
+    gap: 8px; padding: 14px; overflow-y: auto; z-index: 7;
   }
   .overlay.hidden { display: none; }
-  h1 { font-size: clamp(18px, 5vw, 28px); letter-spacing: 0.04em; }
+  h1 { font-size: clamp(20px, 6vw, 28px); letter-spacing: 0.04em; }
   h1 span { color: var(--cell); }
-  .subtitle { color: var(--muted); max-width: 560px; font-size: clamp(10px, 2.4vw, 12px); line-height: 1.35; }
+  .subtitle { color: var(--muted); max-width: 520px; font-size: clamp(11px, 2.6vw, 13px); line-height: 1.4; }
   .controls-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
-  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; font-size: clamp(10px, 2.2vw, 12px); font-weight: 600; cursor: pointer; }
+  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: clamp(11px, 2.6vw, 13px); font-weight: 600; cursor: pointer; }
   button.primary { background: var(--cell); color: #ffffff; border-color: var(--cell); }
   body.light button.primary { color: #06131a; }
-  button.primary:hover { filter: brightness(1.08); }
-  button:hover { border-color: var(--muted); }
+  body.skin-gameboy button.primary { color: #0f380f; }
   button.hunter-active { border-color: var(--hunter); color: var(--hunter); background: rgba(255, 46, 136, 0.14); }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: clamp(8px, 1.8vw, 10px); color: var(--muted); margin-top: 2px; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: middle; }
-  .record-box {
-    font-size: clamp(10px, 2.2vw, 12px); color: var(--scrap); background: var(--panel);
-    border: 1px dashed var(--scrap); border-radius: 8px; padding: 4px 10px; margin-top: 2px;
+  button.auto-on { border-color: var(--p1); color: var(--p1); background: rgba(0, 229, 255, 0.12); }
+  button.bio-btn { border-color: var(--scrap); color: var(--scrap); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .bio-pill {
+    font-size: clamp(11px, 2.8vw, 14px); font-weight: 800; color: var(--scrap);
+    background: var(--panel); border: 1px solid var(--scrap); border-radius: 999px; padding: 4px 12px;
   }
+  .record-box { font-size: clamp(10px, 2.4vw, 12px); color: var(--scrap); background: var(--panel); border: 1px dashed var(--scrap); border-radius: 8px; padding: 5px 10px; line-height: 1.4; }
   .record-box b { color: var(--text); }
 
-  .footer-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: clamp(8px, 1.8vw, 10px); color: var(--muted); flex-shrink: 0; padding: 0 2px; }
+  /* Modal Laboratorio */
+  .lab-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+    width: 100%; max-width: 620px; text-align: left;
+  }
+  .lab-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  }
+  .lab-card h3 { font-size: 12px; color: var(--text); }
+  .lab-card p { font-size: 10px; color: var(--muted); line-height: 1.3; }
+  .lab-lvl { font-size: 10px; font-weight: 700; color: var(--cell); }
+  .lab-card button { width: 100%; padding: 5px 8px; font-size: 11px; }
+  .lab-section-title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
+
+  .footer-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: clamp(9px, 2.2vw, 11px); color: var(--muted); flex-shrink: 0; padding: 0 2px; gap: 4px; }
   .footer-bar .controls-row { gap: 4px; }
-  .footer-bar button { padding: 3px 7px; font-size: clamp(8px, 1.8vw, 10px); }
+  .footer-bar button { padding: 5px 8px; font-size: clamp(9px, 2.2vw, 11px); }
 
   .pause-overlay {
     position: absolute; inset: 0;
-    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 10px; text-align: center; z-index: 6;
   }
   .pause-overlay.hidden { display: none; }
-  .pause-overlay h2 { font-size: clamp(18px, 4.2vw, 24px); letter-spacing: 0.06em; }
 
-  .touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 4; display: none; }
-  .touch-controls.active { display: block; }
-  .joystick {
-    position: absolute; left: 12px; bottom: 12px;
-    width: clamp(76px, 18vw, 106px); height: clamp(76px, 18vw, 106px);
-    border-radius: 50%; background: rgba(22, 27, 34, 0.45); border: 2px solid var(--p1);
-    pointer-events: auto; touch-action: none; z-index: 5;
+  .floating-joy {
+    position: absolute; width: 88px; height: 88px; margin-left: -44px; margin-top: -44px;
+    border-radius: 50%; background: rgba(22, 27, 34, 0.35); border: 2px solid var(--p1);
+    pointer-events: none; z-index: 4; display: none;
   }
-  .joystick-knob {
-    position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; margin-left: -21%; margin-top: -21%;
-    border-radius: 50%; background: var(--p1); border: 2px solid var(--p1);
-    box-shadow: 0 0 10px var(--p1); pointer-events: none;
+  .floating-joy.visible { display: block; }
+  .floating-knob {
+    position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin-left: -18px; margin-top: -18px;
+    border-radius: 50%; background: var(--p1); opacity: 0.75; box-shadow: 0 0 10px var(--p1);
   }
   .attack-btn {
-    position: absolute; right: 12px; bottom: 14px;
-    width: clamp(62px, 14vw, 84px); height: clamp(62px, 14vw, 84px);
-    border-radius: 50%; background: rgba(57, 211, 83, 0.22); border: 2px solid var(--cell); color: var(--text);
-    font-weight: 900; font-size: clamp(9px, 2.1vw, 12px); pointer-events: auto; touch-action: none;
-    display: flex; align-items: center; justify-content: center; z-index: 5;
+    position: absolute; right: 12px; bottom: 12px;
+    width: 68px; height: 68px; border-radius: 50%;
+    background: rgba(57, 211, 83, 0.25); border: 2px solid var(--cell); color: var(--text);
+    font-weight: 900; font-size: 11px; z-index: 5; display: none; align-items: center; justify-content: center;
+    touch-action: none;
   }
+  .attack-btn.active { display: flex; }
   .attack-btn:active { filter: brightness(1.4); }
-
-  @media (max-width: 520px) { .hud { padding: 4px 7px; gap: 4px; } .app { gap: 3px; } }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="hud">
     <div class="score-box p1">
-      <span class="label" id="p1Label">J1</span>
+      <span class="label">J1</span>
       <span class="score" id="s1">0</span>
       <span class="combo" id="c1"></span>
     </div>
@@ -172,27 +200,25 @@
 
   <div class="stage-area">
     <div class="canvas-wrap" id="wrap">
-      <canvas id="game" width="960" height="600"></canvas>
+      <canvas id="game"></canvas>
+      <div class="floating-joy" id="floatingJoy"><div class="floating-knob" id="floatingKnob"></div></div>
+      <button class="attack-btn" id="attackBtn">ATACAR</button>
 
-      <div class="touch-controls" id="touchControls">
-        <div class="joystick" id="joystick"><div class="joystick-knob" id="joystickKnob"></div></div>
-        <button class="attack-btn" id="attackBtn">ATACAR</button>
-      </div>
-
+      <!-- MENÚ -->
       <div class="overlay" id="menu">
-        <h1>LIFE <span>HARVEST</span> v5</h1>
+        <h1>LIFE <span>HARVEST</span> v7.1</h1>
+        <div class="bio-pill" id="menuBio">🪙 Biomasa: 0</div>
         <p class="subtitle">
-          <b>Matá células verdes</b> con tu ataque 3×3 y <b>juntá restos amarillos</b> para hacer combos.
-          <br>Cuidado con las <b>rojas hostiles</b>. Agarrá la <b>🍒 cereza</b> para el <b>Modo Caníbal</b>.
-          <br>Si te cruzás con el bot <b>rebotás con inercia y efectos</b>: el verde frena en seco, el amarillo desacelera. Salvo que seas <b>Cazador</b>.
+          <b>Arrastrá en cualquier parte</b> para moverte. Encadená restos (<b>3→x2 · 6→x3 · 10→x4</b>) y usá la <b>Biomasa</b> en el <b>Laboratorio</b> para mejorar tus habilidades y desbloquear skins.
         </p>
         <div class="controls-row">
           <select id="modeSelect">
-            <option value="bot-easy">Bot: Fácil</option>
-            <option value="bot-med" selected>Bot: Normal</option>
-            <option value="bot-hard">Bot: Difícil</option>
+            <option value="bot-easy">Bot: Fácil (+8🪙)</option>
+            <option value="bot-med" selected>Bot: Normal (+15🪙)</option>
+            <option value="bot-hard">Bot: Difícil (+30🪙)</option>
           </select>
           <button class="primary" id="startBtn">JUGAR (60s)</button>
+          <button class="bio-btn" id="openLabBtn">🧪 Lab</button>
         </div>
         <div class="controls-row">
           <button id="hunterNoneBtn" class="hunter-active">Normal</button>
@@ -200,49 +226,57 @@
           <button id="hunterP2Btn">Cazador: Bot</button>
         </div>
         <div class="controls-row">
-          <button id="themeBtn">🌙 Modo oscuro</button>
-          <button id="clearRecordBtn">🗑 Borrar récord</button>
+          <button id="autoAtkBtn" class="auto-on">Auto-ataque: SÍ</button>
+          <button id="themeBtn">🌙 Oscuro</button>
         </div>
         <div class="record-box" id="recordBox">Récord: —</div>
-        <div class="legend">
-          <span><i class="dot" style="background:var(--cell)"></i>Viva (frena rebote)</span>
-          <span><i class="dot" style="background:var(--hostile)"></i>Hostil</span>
-          <span><i class="dot" style="background:var(--scrap);border-radius:50%"></i>Resto (desacelera)</span>
-          <span><i class="dot" style="background:var(--cherry);border-radius:50%"></i>Cereza</span>
-          <span><i class="dot" style="background:var(--p1);border-radius:50%"></i>J1</span>
-          <span><i class="dot" style="background:var(--p2);border-radius:50%"></i>Bot</span>
-          <span><i class="dot" style="background:var(--hunter);border-radius:50%"></i>Cazador</span>
+      </div>
+
+      <!-- LABORATORIO (TIENDA) -->
+      <div class="overlay hidden" id="labOverlay">
+        <h1>🧪 <span>LABORATORIO</span></h1>
+        <div class="bio-pill" id="labBio">🪙 Biomasa: 0</div>
+        <div class="lab-section-title">Mejoras permanentes</div>
+        <div class="lab-grid" id="labUpgrades"></div>
+        <div class="lab-section-title">Skins desbloqueables</div>
+        <div class="lab-grid" id="labSkins"></div>
+        <div class="controls-row" style="margin-top:4px;">
+          <button class="primary" id="closeLabBtn">VOLVER</button>
+          <button id="resetSaveBtn">🗑 Resetear progreso</button>
         </div>
       </div>
 
+      <!-- FIN DE RONDA -->
       <div class="overlay hidden" id="endScreen">
         <h1 id="winnerTitle">FIN DE RONDA</h1>
         <p class="subtitle" id="endStats"></p>
+        <div class="record-box" id="endBioBox"></div>
         <div class="record-box" id="endRecord"></div>
         <div class="controls-row">
           <button class="primary" id="replayBtn">REVANCHA</button>
+          <button class="bio-btn" id="endLabBtn">🧪 Lab</button>
           <button id="menuBtn">MENÚ</button>
         </div>
       </div>
 
+      <!-- PAUSA -->
       <div class="pause-overlay hidden" id="pauseOverlay">
         <h2>PAUSA</h2>
-        <p class="subtitle">Presioná <b>P</b> o <b>Esc</b> para continuar.</p>
         <div class="controls-row">
           <button class="primary" id="resumeBtn">REANUDAR</button>
-          <button id="quitBtn">SALIR AL MENÚ</button>
+          <button id="quitBtn">MENÚ</button>
         </div>
       </div>
     </div>
   </div>
 
   <div class="footer-bar">
-    <span id="cellCount">Células vivas: 0</span>
+    <span id="cellCount">Vivas: 0</span>
     <div class="controls-row">
-      <button id="fullscreenBtn">⛶ Pantalla</button>
-      <button id="pauseBtn">⏸ Pausa</button>
-      <button id="themeFooterBtn">🌙 Tema (T)</button>
-      <button id="muteBtn">🔊 Audio (M)</button>
+      <button id="fullscreenBtn">⛶</button>
+      <button id="pauseBtn">⏸</button>
+      <button id="themeFooterBtn">🌙</button>
+      <button id="muteBtn">🔊</button>
     </div>
   </div>
 </div>
@@ -251,161 +285,200 @@
 (() => {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
-  const COLS = 48, ROWS = 30, CELL = 20;
-  const ROUND_TIME = 60;
+  const CELL = 20, ROUND_TIME = 60;
+  let COLS = 48, ROWS = 30;
 
-  const DRIFT_EVERY = 6;
-  const HOSTILE_MOVE_CHANCE = 0.18;
-  const GLIDER_EVERY = 9.0;
-  const CHERRY_COOLDOWN = 15.0;
-  const CHERRY_FIRST = 4.0;
-  const CANNIBAL_DURATION = 12.0;
-  const CELEBRATION_TIME = 6.0;
-  const CANNIBAL_BITE_COOLDOWN = 0.6;
-  const CANNIBAL_STEAL = 3;
-  const CANNIBAL_STUN = 1.2;
-  const BOUNCE_TILES = 2.6;
-  const BOUNCE_DECAY = 7.5;
-  const SCRAP_SLOW = 0.28;
+  const DRIFT_EVERY = 6, HOSTILE_MOVE_CHANCE = 0.18, GLIDER_EVERY = 9.0;
+  const CHERRY_COOLDOWN = 15.0, CHERRY_FIRST = 4.0;
+  const CELEBRATION_TIME = 6.0, CANNIBAL_BITE_COOLDOWN = 0.6, CANNIBAL_STEAL = 3, CANNIBAL_STUN = 1.2;
+  const BOUNCE_TILES = 2.6, BOUNCE_DECAY = 7.5, SCRAP_SLOW = 0.28;
+
+  // === ECONOMÍA PERSISTENTE (v7.1 balanceada) ===
+  const UPGRADE_DEF = {
+    magnet:    { name: '🧲 Imán de Restos',   desc: 'Atrae restos amarillos cercanos (radio 1.25→1.95).', max: 3, costs: [40, 90, 180] },
+    comboTime: { name: '⏳ Ventana de Combo', desc: 'Extiende la ventana de combo (+0.5s por nivel).',   max: 3, costs: [50, 110, 220] },
+    shield:    { name: '🛡 Escudo Anti-Roja', desc: 'Bloquea choques con células hostiles sin aturdir.', max: 2, costs: [80, 200] },
+    cherryEco: { name: '🍒 Eco de Cereza',    desc: 'Extiende el Modo Caníbal (+2s por nivel).',         max: 3, costs: [70, 150, 300] }
+  };
+  const SKIN_DEF = [
+    { id: 'default', name: 'Clásico',       desc: 'Aspecto neón original.',                       cost: 0 },
+    { id: 'cyber',   name: 'Cyberpunk',     desc: 'Aura y contorno magenta/cian brillante.',      cost: 120 },
+    { id: 'gameboy', name: 'GameBoy',       desc: 'Paleta retro monocromática verde en el mapa.', cost: 250 },
+    { id: 'crown',   name: 'Corona Dorada', desc: 'Corona animada sobre J1 y más celebración.',   cost: 400 }
+  ];
+  const DEFAULT_SAVE = {
+    bio: 0, totalGames: 0, totalWins: 0, totalScraps: 0, record: null,
+    upgrades: { magnet: 0, comboTime: 0, shield: 0, cherryEco: 0 },
+    skins: ['default'], activeSkin: 'default'
+  };
+
+  function loadSave() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('lh-save') || 'null');
+      if (!raw) return structuredClone(DEFAULT_SAVE);
+      return {
+        ...DEFAULT_SAVE, ...raw,
+        upgrades: { ...DEFAULT_SAVE.upgrades, ...(raw.upgrades || {}) },
+        skins: Array.isArray(raw.skins) ? raw.skins : ['default']
+      };
+    } catch { return structuredClone(DEFAULT_SAVE); }
+  }
+  function writeSave() { localStorage.setItem('lh-save', JSON.stringify(save)); }
+  let save = loadSave();
+
+  function getComboWindow(p) { return p === p1 ? 1.5 + save.upgrades.comboTime * 0.5 : 1.5; }
+  function getCannibalDuration(p) { return p === p1 ? 12.0 + save.upgrades.cherryEco * 2.0 : 12.0; }
+  function calcBioReward({ scraps, score, won, mode, isNewRecord }) {
+    const base = Math.floor(scraps / 3) + Math.floor(score / 15);
+    const winBonus = !won ? 0 : mode === 'bot-hard' ? 30 : mode === 'bot-med' ? 15 : 8;
+    const recordBonus = isNewRecord ? 15 : 0;
+    return { total: base + winBonus + recordBonus, base, winBonus, recordBonus };
+  }
 
   let grid = [], nextGrid = [], scrapLife = [], nextScrapLife = [];
   let particles = [], floats = [], rings = [];
-  let running = false, paused = false;
-  let timeLeft = ROUND_TIME, lastTick = 0, lastFrame = 0;
-  let shake = 0, flash = 0, muted = false, mode = 'bot-med';
-  let hunterMode = 'none';
-  let audioCtx = null;
-
-  let conwayGen = 0, gliderTimer = 0;
+  let running = false, paused = false, timeLeft = ROUND_TIME, lastTick = 0, lastFrame = 0;
+  let shake = 0, flash = 0, muted = false, mode = 'bot-med', hunterMode = 'none';
+  let autoAttack = true, audioCtx = null, conwayGen = 0, gliderTimer = 0;
   let cherry = { x: -1, y: -1, cooldown: CHERRY_FIRST, active: false };
   let celebration = { active: false, timer: 0, winner: null };
+  let lastRewardInfo = null;
 
-  const p1 = { x: 8, y: 15, score: 0, combo: 0, comboTimer: 0, stun: 0, atkCd: 0, color: '#00e5ff',
-               maxCombo: 0, kills: 0, scraps: 0, cannibalTimer: 0, biteCd: 0, bites: 0,
+  const p1 = { x: 8, y: 15, score: 0, combo: 0, comboCount: 0, comboTimer: 0, stun: 0, atkCd: 0, color: '#00e5ff',
+               maxCombo: 0, kills: 0, scraps: 0, cannibalTimer: 0, biteCd: 0, bites: 0, shields: 0,
                rvx: 0, rvy: 0, bounceAccX: 0, bounceAccY: 0, spin: 0 };
-  const p2 = { x: 39, y: 15, score: 0, combo: 0, comboTimer: 0, stun: 0, atkCd: 0, color: '#ff6b4a',
-               maxCombo: 0, kills: 0, scraps: 0, cannibalTimer: 0, biteCd: 0, bites: 0,
+  const p2 = { x: 39, y: 15, score: 0, combo: 0, comboCount: 0, comboTimer: 0, stun: 0, atkCd: 0, color: '#ff6b4a',
+               maxCombo: 0, kills: 0, scraps: 0, cannibalTimer: 0, biteCd: 0, bites: 0, shields: 0,
                rvx: 0, rvy: 0, bounceAccX: 0, bounceAccY: 0, spin: 0 };
   const keys = {};
-  let joyActive = false, joyDx = 0, joyDy = 0;
 
-  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  let joyPointerId = null, joyOriginX = 0, joyOriginY = 0, joyDx = 0, joyDy = 0;
+  const fJoy = document.getElementById('floatingJoy');
+  const fKnob = document.getElementById('floatingKnob');
+  const wrap = document.getElementById('wrap');
+
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function vibrate(pattern) { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {} }
+
+  function detectOrientationGrid() {
+    const isPortrait = window.innerHeight > window.innerWidth;
+    const newCols = isPortrait ? 30 : 48, newRows = isPortrait ? 48 : 30;
+    if (newCols !== COLS || newRows !== ROWS) { COLS = newCols; ROWS = newRows; if (!running) initGrid(); }
+  }
 
   function applyHunterColors() {
     document.body.classList.remove('mode-hunter-p1', 'mode-hunter-p2');
-    if (hunterMode === 'p1') {
-      document.body.classList.add('mode-hunter-p1');
-      p1.color = cssVar('--hunter'); p2.color = cssVar('--muted');
-    } else if (hunterMode === 'p2') {
-      document.body.classList.add('mode-hunter-p2');
-      p1.color = cssVar('--muted'); p2.color = cssVar('--hunter');
-    } else {
-      p1.color = cssVar('--p1'); p2.color = cssVar('--p2');
-    }
+    if (hunterMode === 'p1') { document.body.classList.add('mode-hunter-p1'); p1.color = cssVar('--hunter'); p2.color = cssVar('--muted'); }
+    else if (hunterMode === 'p2') { document.body.classList.add('mode-hunter-p2'); p1.color = cssVar('--muted'); p2.color = cssVar('--hunter'); }
+    else { p1.color = cssVar('--p1'); p2.color = cssVar('--p2'); }
   }
 
-  // === Tema claro / oscuro ===
   let isLight = localStorage.getItem('lh-theme') === 'light';
   function applyTheme() {
-    document.body.classList.toggle('light', isLight);
-    const t1 = isLight ? '☀️ Modo claro' : '🌙 Modo oscuro';
-    const t2 = isLight ? '☀️ Tema (T)' : '🌙 Tema (T)';
-    document.getElementById('themeBtn').textContent = t1;
-    document.getElementById('themeFooterBtn').textContent = t2;
-    applyHunterColors();
-    draw();
+    document.body.classList.toggle('light', isLight && save.activeSkin !== 'gameboy');
+    document.body.classList.toggle('skin-gameboy', save.activeSkin === 'gameboy');
+    document.getElementById('themeBtn').textContent = isLight ? '☀️ Claro' : '🌙 Oscuro';
+    document.getElementById('themeFooterBtn').textContent = isLight ? '☀️' : '🌙';
+    applyHunterColors(); draw();
   }
-  function toggleTheme() {
-    isLight = !isLight;
-    localStorage.setItem('lh-theme', isLight ? 'light' : 'dark');
-    applyTheme();
+  function toggleTheme() { isLight = !isLight; localStorage.setItem('lh-theme', isLight ? 'light' : 'dark'); applyTheme(); }
+
+  function renderBioAndRecord() {
+    document.getElementById('menuBio').textContent = `🪙 Biomasa: ${save.bio}`;
+    document.getElementById('labBio').textContent = `🪙 Biomasa: ${save.bio}`;
+    const r = save.record;
+    document.getElementById('recordBox').innerHTML = r
+      ? `🏆 Récord: <b>${r.score} pts</b> · combo x${r.combo} · ${r.scraps} restos<br>Partidas: <b>${save.totalGames}</b> · Victorias: <b>${save.totalWins}</b>`
+      : `Récord: <b>—</b> · Partidas: <b>${save.totalGames}</b>`;
   }
 
-  // === Récord local ===
-  let record = null;
-  try { record = JSON.parse(localStorage.getItem('lh-record') || 'null'); } catch (e) { record = null; }
-  function saveRecordIfBetter() {
-    if (!record || p1.score > record.score) {
-      record = {
-        score: p1.score,
-        combo: Math.max(p1.maxCombo, record ? record.combo : 0),
-        kills: p1.kills,
-        scraps: p1.scraps,
-        date: new Date().toLocaleDateString('es-AR')
+  function renderLab() {
+    renderBioAndRecord();
+    const uWrap = document.getElementById('labUpgrades');
+    uWrap.innerHTML = '';
+    Object.entries(UPGRADE_DEF).forEach(([key, def]) => {
+      const lvl = save.upgrades[key] || 0;
+      const isMax = lvl >= def.max;
+      const cost = isMax ? 0 : def.costs[lvl];
+      const card = document.createElement('div');
+      card.className = 'lab-card';
+      card.innerHTML = `
+        <div>
+          <h3>${def.name}</h3>
+          <p>${def.desc}</p>
+        </div>
+        <div>
+          <div class="lab-lvl">Nivel ${lvl}/${def.max}</div>
+          <button ${isMax || save.bio < cost ? 'disabled' : ''}>${isMax ? 'MÁXIMO' : `Mejorar (${cost}🪙)`}</button>
+        </div>`;
+      card.querySelector('button').onclick = () => {
+        if (isMax || save.bio < cost) return;
+        save.bio -= cost; save.upgrades[key] = lvl + 1; writeSave();
+        beep(660, 0.1, 'triangle', 0.08, 990); renderLab();
       };
-      localStorage.setItem('lh-record', JSON.stringify(record));
-      return true;
-    }
-    return false;
-  }
-  function renderRecord() {
-    const box = document.getElementById('recordBox');
-    if (!record) { box.innerHTML = 'Récord: <b>—</b>'; return; }
-    box.innerHTML = `🏆 Récord: <b>${record.score} pts</b> · combo x${record.combo} · ${record.scraps} restos · ${record.kills} bajas (${record.date})`;
+      uWrap.appendChild(card);
+    });
+
+    const sWrap = document.getElementById('labSkins');
+    sWrap.innerHTML = '';
+    SKIN_DEF.forEach(sk => {
+      const owned = save.skins.includes(sk.id);
+      const active = save.activeSkin === sk.id;
+      const card = document.createElement('div');
+      card.className = 'lab-card';
+      card.innerHTML = `
+        <div>
+          <h3>🎨 ${sk.name}</h3>
+          <p>${sk.desc}</p>
+        </div>
+        <button class="${active ? 'primary' : ''}" ${!owned && save.bio < sk.cost ? 'disabled' : ''}>
+          ${active ? 'EQUIPADA' : owned ? 'Equipar' : `Comprar (${sk.cost}🪙)`}
+        </button>`;
+      card.querySelector('button').onclick = () => {
+        if (active) return;
+        if (!owned) {
+          if (save.bio < sk.cost) return;
+          save.bio -= sk.cost; save.skins.push(sk.id); beep(740, 0.12, 'sine', 0.09, 1080);
+        }
+        save.activeSkin = sk.id; writeSave(); applyTheme(); renderLab();
+      };
+      sWrap.appendChild(card);
+    });
   }
 
   function resizeCanvas() {
-    const wrap = document.getElementById('wrap');
+    detectOrientationGrid();
     const rect = wrap.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = Math.max(1, rect.width);
-    const cssH = Math.max(1, rect.height);
+    const cssW = Math.max(1, rect.width), cssH = Math.max(1, rect.height);
     const targetRatio = COLS / ROWS;
     let drawW = cssW, drawH = cssW / targetRatio;
     if (drawH > cssH) { drawH = cssH; drawW = cssH * targetRatio; }
-    canvas.style.width = `${drawW}px`;
-    canvas.style.height = `${drawH}px`;
-    canvas.width = Math.round(drawW * dpr);
-    canvas.height = Math.round(drawH * dpr);
-    const scaleX = canvas.width / (COLS * CELL);
-    const scaleY = canvas.height / (ROWS * CELL);
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-    canvas.style.left = `${(cssW - drawW) / 2}px`;
-    canvas.style.top = `${(cssH - drawH) / 2}px`;
+    canvas.style.width = `${drawW}px`; canvas.style.height = `${drawH}px`;
+    canvas.width = Math.round(drawW * dpr); canvas.height = Math.round(drawH * dpr);
+    ctx.setTransform(canvas.width / (COLS * CELL), 0, 0, canvas.height / (ROWS * CELL), 0, 0);
+    canvas.style.left = `${(cssW - drawW) / 2}px`; canvas.style.top = `${(cssH - drawH) / 2}px`;
   }
-  function safeResize() { resizeCanvas(); if (grid.length === ROWS && grid[0] && grid[0].length === COLS) draw(); }
-  window.addEventListener('resize', safeResize);
-  window.addEventListener('orientationchange', () => setTimeout(safeResize, 150));
-  if (window.ResizeObserver) new ResizeObserver(safeResize).observe(document.getElementById('wrap'));
+  window.addEventListener('resize', () => { resizeCanvas(); draw(); });
+  window.addEventListener('orientationchange', () => setTimeout(() => { resizeCanvas(); draw(); }, 180));
+  if (window.ResizeObserver) new ResizeObserver(() => { resizeCanvas(); draw(); }).observe(wrap);
 
-  function initAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-  }
+  function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
   function beep(freq, dur = 0.08, type = 'square', vol = 0.06, slide = null) {
     if (muted || !audioCtx) return;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
     if (slide) osc.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(gain); gain.connect(audioCtx.destination);
-    osc.start(); osc.stop(audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + dur);
   }
-  function bounceSfx(intensity = 1) {
-    beep(120, 0.18, 'sawtooth', 0.10 * intensity, 55);
-    setTimeout(() => beep(180, 0.08, 'square', 0.07 * intensity, 70), 30);
-    setTimeout(() => beep(90, 0.22, 'triangle', 0.08 * intensity, 45), 70);
-  }
-  // === Fanfarria de victoria ===
-  function victorySfx() {
-    if (muted || !audioCtx) return;
-    const notes = [523, 659, 784, 1046]; // C5 E5 G5 C6
-    notes.forEach((f, i) => {
-      setTimeout(() => beep(f, 0.16, 'triangle', 0.09, f * 1.02), i * 110);
-    });
-    setTimeout(() => beep(1318, 0.35, 'sine', 0.08, 1318), 480);
-  }
+  function bounceSfx(i = 1) { beep(120, 0.16, 'sawtooth', 0.09 * i, 55); setTimeout(() => beep(180, 0.08, 'square', 0.06 * i, 70), 30); vibrate(30); }
+  function victorySfx() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.15, 'triangle', 0.09, f * 1.02), i * 110)); vibrate([40, 40, 80]); }
 
   function makeZeroGrid() { return Array.from({ length: ROWS }, () => Array(COLS).fill(0)); }
   function initGrid() {
-    grid = makeZeroGrid(); nextGrid = makeZeroGrid();
-    scrapLife = makeZeroGrid(); nextScrapLife = makeZeroGrid();
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      if (Math.random() < 0.24) grid[y][x] = Math.random() < 0.06 ? 3 : 1;
-    }
+    grid = makeZeroGrid(); nextGrid = makeZeroGrid(); scrapLife = makeZeroGrid(); nextScrapLife = makeZeroGrid();
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (Math.random() < 0.24) grid[y][x] = Math.random() < 0.06 ? 3 : 1;
     clearArea(p1.x, p1.y, 2); clearArea(p2.x, p2.y, 2);
   }
   function clearArea(cx, cy, r) {
@@ -422,13 +495,10 @@
     });
   }
   function addFloat(x, y, text, color) { floats.push({ x: x * CELL + CELL / 2, y: y * CELL, text, color, life: 0.9 }); }
-  function addRing(x, y, color, maxR = 1.6) {
-    rings.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, r: 0.2, maxR: maxR * CELL, life: 0.45, maxLife: 0.45, color });
-  }
+  function addRing(x, y, color, maxR = 1.6) { rings.push({ x: x * CELL + CELL / 2, y: y * CELL + CELL / 2, r: 0.2, maxR: maxR * CELL, life: 0.45, maxLife: 0.45, color }); }
 
   function stepConway() {
-    const pressure = 1 - (timeLeft / ROUND_TIME);
-    const hostileChance = 0.05 + pressure * 0.16;
+    const pressure = 1 - (timeLeft / ROUND_TIME), hostileChance = 0.05 + pressure * 0.16;
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { nextGrid[y][x] = 0; nextScrapLife[y][x] = 0; }
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
       let n = 0;
@@ -444,90 +514,102 @@
       } else if (cur === 2) { nextGrid[y][x] = 2; nextScrapLife[y][x] = scrapLife[y][x]; }
       else nextGrid[y][x] = n === 3 ? (Math.random() < hostileChance ? 3 : 1) : 0;
     }
-    [grid, nextGrid] = [nextGrid, grid];
-    [scrapLife, nextScrapLife] = [nextScrapLife, scrapLife];
+    [grid, nextGrid] = [nextGrid, grid]; [scrapLife, nextScrapLife] = [nextScrapLife, scrapLife];
     conwayGen++;
 
     const hostiles = [];
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === 3) hostiles.push({ x, y });
     for (const h of hostiles) {
       if (Math.random() > HOSTILE_MOVE_CHANCE) continue;
-      const d1 = Math.abs(h.x - p1.x) + Math.abs(h.y - p1.y);
-      const d2 = Math.abs(h.x - p2.x) + Math.abs(h.y - p2.y);
-      const target = d1 < d2 ? p1 : p2;
-      const dx = Math.sign(target.x - h.x), dy = Math.sign(target.y - h.y);
+      const d1 = Math.abs(h.x - p1.x) + Math.abs(h.y - p1.y), d2 = Math.abs(h.x - p2.x) + Math.abs(h.y - p2.y);
+      const t = d1 < d2 ? p1 : p2;
       let nx = h.x, ny = h.y;
-      if (Math.abs(target.x - h.x) > Math.abs(target.y - h.y)) nx += dx; else ny += dy;
+      if (Math.abs(t.x - h.x) > Math.abs(t.y - h.y)) nx += Math.sign(t.x - h.x); else ny += Math.sign(t.y - h.y);
       nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS;
       if (grid[ny][nx] === 0) { grid[ny][nx] = 3; grid[h.y][h.x] = 0; }
     }
     if (conwayGen % DRIFT_EVERY === 0) {
-      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
-      const [ddx, ddy] = dirs[Math.floor(Math.random() * dirs.length)];
-      const newGrid = makeZeroGrid(), newScrap = makeZeroGrid();
+      const [ddx, ddy] = [[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random() * 4)];
+      const ng = makeZeroGrid(), ns = makeZeroGrid();
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         const tx = (x + ddx + COLS) % COLS, ty = (y + ddy + ROWS) % ROWS;
-        newGrid[ty][tx] = grid[y][x]; newScrap[ty][tx] = scrapLife[y][x];
+        ng[ty][tx] = grid[y][x]; ns[ty][tx] = scrapLife[y][x];
       }
-      grid = newGrid; scrapLife = newScrap;
+      grid = ng; scrapLife = ns;
     }
   }
 
   function spawnGlider() {
-    const glider = [[0,1],[1,2],[2,0],[2,1],[2,2]];
-    const side = Math.floor(Math.random() * 4);
-    let ox, oy;
-    if (side === 0) { ox = 2; oy = Math.floor(Math.random() * (ROWS - 4)) + 2; }
-    else if (side === 1) { ox = COLS - 5; oy = Math.floor(Math.random() * (ROWS - 4)) + 2; }
-    else if (side === 2) { ox = Math.floor(Math.random() * (COLS - 4)) + 2; oy = 2; }
-    else { ox = Math.floor(Math.random() * (COLS - 4)) + 2; oy = ROWS - 5; }
-    for (const [dr, dc] of glider) {
-      const r = (oy + dr + ROWS) % ROWS, c = (ox + dc + COLS) % COLS;
-      if (grid[r][c] === 0) { grid[r][c] = 1; scrapLife[r][c] = 0; }
-    }
+    const g = [[0,1],[1,2],[2,0],[2,1],[2,2]];
+    const ox = Math.floor(Math.random() * Math.max(1, COLS - 6)) + 2, oy = Math.floor(Math.random() * Math.max(1, ROWS - 6)) + 2;
+    for (const [dr, dc] of g) { const r = (oy + dr) % ROWS, c = (ox + dc) % COLS; if (grid[r][c] === 0) grid[r][c] = 1; }
   }
 
   function spawnCherry() {
     if (cherry.active) return;
-    for (let tries = 0; tries < 20; tries++) {
-      const x = Math.floor(Math.random() * (COLS - 4)) + 2;
-      const y = Math.floor(Math.random() * (ROWS - 4)) + 2;
-      if (grid[y][x] === 0) { cherry.x = x; cherry.y = y; cherry.active = true; return; }
+    for (let i = 0; i < 20; i++) {
+      const x = Math.floor(Math.random() * (COLS - 4)) + 2, y = Math.floor(Math.random() * (ROWS - 4)) + 2;
+      if (grid[y][x] === 0) { cherry = { x, y, cooldown: CHERRY_COOLDOWN, active: true }; return; }
     }
   }
   function tryPickCherry(p) {
-    if (!cherry.active) return;
-    if (p.x === cherry.x && p.y === cherry.y) {
+    if (cherry.active && p.x === cherry.x && p.y === cherry.y) {
       cherry.active = false; cherry.cooldown = CHERRY_COOLDOWN;
-      p.cannibalTimer = CANNIBAL_DURATION; p.score += 1;
+      p.cannibalTimer = getCannibalDuration(p); p.score += 1;
       spawnParticles(cherry.x, cherry.y, cssVar('--cherry'), 22, 1.4);
       addRing(cherry.x, cherry.y, cssVar('--cherry'), 2.2);
       addFloat(cherry.x, cherry.y, '¡CANÍBAL!', cssVar('--cherry'));
-      beep(700, 0.15, 'sine', 0.1, 1100);
-      flash = 0.5;
+      beep(700, 0.15, 'sine', 0.1, 1100); vibrate(50); flash = 0.5;
     }
   }
 
-  function tryCannibalBite(attacker, victim) {
-    if (attacker.cannibalTimer <= 0 || attacker.biteCd > 0 || attacker.stun > 0) return false;
-    const dist = Math.abs(attacker.x - victim.x) + Math.abs(attacker.y - victim.y);
-    if (dist > 1) return false;
-    attacker.biteCd = CANNIBAL_BITE_COOLDOWN;
-    victim.stun = CANNIBAL_STUN; victim.combo = 0; victim.comboTimer = 0;
-    victim.score = Math.max(0, victim.score - CANNIBAL_STEAL);
-    attacker.score += CANNIBAL_STEAL;
-    attacker.bites++;
-    attacker.combo = Math.min(4, Math.max(attacker.combo, victim.combo || 1) + 1);
-    attacker.comboTimer = 2.2;
-    if (attacker.combo > attacker.maxCombo) attacker.maxCombo = attacker.combo;
-    shake = 16; flash = 0.9;
-    spawnParticles(victim.x, victim.y, cssVar('--cherry'), 26, 1.6);
-    spawnParticles(victim.x, victim.y, '#ffffff', 10, 1.3);
-    addRing(victim.x, victim.y, cssVar('--cherry'), 2.6);
-    addFloat(victim.x, victim.y, '¡DEVORADO!', cssVar('--cherry'));
-    addFloat(attacker.x, attacker.y, `+${CANNIBAL_STEAL}`, cssVar('--cherry'));
-    bounceSfx(1.2);
-    return true;
+  function tryCannibalBite(att, vic) {
+    if (att.cannibalTimer <= 0 || att.biteCd > 0 || att.stun > 0) return false;
+    if (Math.abs(att.x - vic.x) + Math.abs(att.y - vic.y) > 1) return false;
+    att.biteCd = CANNIBAL_BITE_COOLDOWN; vic.stun = CANNIBAL_STUN;
+    vic.combo = 0; vic.comboCount = 0; vic.comboTimer = 0;
+    vic.score = Math.max(0, vic.score - CANNIBAL_STEAL); att.score += CANNIBAL_STEAL; att.bites++;
+    shake = 16; flash = 0.9; vibrate([60, 30, 80]);
+    spawnParticles(vic.x, vic.y, cssVar('--cherry'), 24, 1.6);
+    addRing(vic.x, vic.y, cssVar('--cherry'), 2.5);
+    addFloat(vic.x, vic.y, '¡DEVORADO!', cssVar('--cherry'));
+    bounceSfx(1.2); return true;
+  }
+
+  function hitHostile(p, nx, ny) {
+    grid[ny][nx] = 0;
+    if (p.shields > 0) {
+      p.shields--;
+      spawnParticles(nx, ny, '#00e5ff', 14, 1.3);
+      addRing(nx, ny, '#00e5ff', 2.0);
+      addFloat(nx, ny, '🛡 ESCUDO!', '#00e5ff');
+      beep(620, 0.12, 'triangle', 0.08, 360); vibrate(25);
+    } else {
+      p.stun = 0.9; p.combo = 0; p.comboCount = 0; p.comboTimer = 0;
+      shake = 12; vibrate([40, 30, 50]); spawnParticles(nx, ny, cssVar('--hostile'), 16, 1.5);
+      addRing(nx, ny, cssVar('--hostile'), 2.0); addFloat(nx, ny, 'ATURDIDO!', cssVar('--hostile'));
+      beep(130, 0.25, 'sawtooth', 0.09, 60);
+    }
+  }
+
+  function applyMagnet(p) {
+    const lvl = save.upgrades.magnet;
+    if (p !== p1 || lvl <= 0) return;
+    const lim = 0.9 + lvl * 0.35; // nv1=1.25, nv2=1.60, nv3=1.95
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (!dx && !dy) continue;
+      const nx = p.x + dx, ny = p.y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      if (grid[ny][nx] === 2 && Math.hypot(dx, dy) <= lim) collectScrapAt(p, nx, ny);
+    }
+  }
+
+  function hasTargetInRadius(p, r = 1) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const nx = p.x + dx, ny = p.y + dy;
+      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && (grid[ny][nx] === 1 || grid[ny][nx] === 3)) return true;
+    }
+    return false;
   }
 
   function attack(p) {
@@ -540,226 +622,120 @@
       const nx = p.x + dx, ny = p.y + dy;
       if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
       if (grid[ny][nx] === 1 || grid[ny][nx] === 3) {
-        const isHostile = grid[ny][nx] === 3;
-        grid[ny][nx] = 2; scrapLife[ny][nx] = 7.5; hits++; p.kills++;
-        spawnParticles(nx, ny, isHostile ? cssVar('--hostile') : cssVar('--cell'), 6, 1.1);
+        const isH = grid[ny][nx] === 3; grid[ny][nx] = 2; scrapLife[ny][nx] = 7.5; hits++; p.kills++;
+        spawnParticles(nx, ny, isH ? cssVar('--hostile') : cssVar('--cell'), 6, 1.1);
       }
     }
-    if (hits > 0) beep(420, 0.06, 'triangle', 0.07, 620);
-    if (p.cannibalTimer > 0) {
-      const other = p === p1 ? p2 : p1;
-      tryCannibalBite(p, other);
-    }
+    if (hits > 0) { beep(420, 0.06, 'triangle', 0.07, 620); vibrate(15); }
+    if (p.cannibalTimer > 0) tryCannibalBite(p, p === p1 ? p2 : p1);
   }
 
   function collectScrapAt(p, x, y) {
-    if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return false;
-    if (grid[y][x] !== 2) return false;
+    if (x < 0 || x >= COLS || y < 0 || y >= ROWS || grid[y][x] !== 2) return false;
     grid[y][x] = 0; scrapLife[y][x] = 0;
-    p.combo = Math.min(4, p.comboTimer > 0 ? p.combo + 1 : 1);
-    p.comboTimer = 2.2;
+
+    p.comboCount = (p.comboTimer > 0 ? (p.comboCount || 0) : 0) + 1;
+    if (p.comboCount >= 10) p.combo = 4;
+    else if (p.comboCount >= 6) p.combo = 3;
+    else if (p.comboCount >= 3) p.combo = 2;
+    else p.combo = 1;
+
+    p.comboTimer = getComboWindow(p);
     if (p.combo > p.maxCombo) p.maxCombo = p.combo;
-    const pts = p.combo; p.score += pts; p.scraps++;
+    p.score += p.combo; p.scraps++;
     spawnParticles(x, y, cssVar('--scrap'), 8, 1.0);
-    addFloat(x, y, `+${pts}`, pts > 1 ? cssVar('--scrap') : p.color);
+    addFloat(x, y, `+${p.combo}`, p.combo > 1 ? cssVar('--scrap') : p.color);
     beep(520 + p.combo * 110, 0.08, 'sine', 0.07, 760 + p.combo * 110);
     return true;
   }
 
-  function isHunter(p) {
-    return (p === p1 && hunterMode === 'p1') || (p === p2 && hunterMode === 'p2');
-  }
-
-  function startBounce(p, dx, dy, speedTilesPerSec) {
-    p.rvx = dx * speedTilesPerSec;
-    p.rvy = dy * speedTilesPerSec;
-    p.spin = (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 6);
-  }
-
+  function isHunter(p) { return (p === p1 && hunterMode === 'p1') || (p === p2 && hunterMode === 'p2'); }
+  function startBounce(p, dx, dy, spd) { p.rvx = dx * spd; p.rvy = dy * spd; p.spin = (Math.random() < 0.5 ? -1 : 1) * 10; }
   function bounceOffWall(p) {
-    p.rvx = -p.rvx * 0.85;
-    p.rvy = -p.rvy * 0.85;
-    p.spin *= -1;
-    shake = Math.max(shake, 6);
-    spawnParticles(p.x, p.y, '#ffffff', 8, 1.2);
-    addRing(p.x, p.y, '#ffffff', 1.4);
-    beep(260, 0.05, 'square', 0.05, 140);
+    p.rvx = -p.rvx * 0.85; p.rvy = -p.rvy * 0.85; p.spin *= -1;
+    shake = Math.max(shake, 6); spawnParticles(p.x, p.y, '#fff', 8, 1.2); addRing(p.x, p.y, '#fff', 1.4);
   }
 
   function updateBouncePhysics(p, dt) {
-    if (p.stun > 0) { p.rvx = 0; p.rvy = 0; p.spin = 0; p.bounceAccX = 0; p.bounceAccY = 0; return; }
+    if (p.stun > 0) { p.rvx = 0; p.rvy = 0; p.spin = 0; return; }
     if (Math.abs(p.rvx) < 0.05 && Math.abs(p.rvy) < 0.05) { p.rvx = 0; p.rvy = 0; p.spin = 0; return; }
-
-    const decay = Math.exp(-BOUNCE_DECAY * dt);
-    p.rvx *= decay; p.rvy *= decay;
-    p.spin *= Math.exp(-3 * dt);
-
-    p.bounceAccX = (p.bounceAccX || 0) + p.rvx * dt;
-    p.bounceAccY = (p.bounceAccY || 0) + p.rvy * dt;
-
+    const decay = Math.exp(-BOUNCE_DECAY * dt); p.rvx *= decay; p.rvy *= decay; p.spin *= Math.exp(-3 * dt);
+    p.bounceAccX = (p.bounceAccX || 0) + p.rvx * dt; p.bounceAccY = (p.bounceAccY || 0) + p.rvy * dt;
     if (Math.random() < dt * 40) spawnParticles(p.x, p.y, p.color, 1, 0.7);
-
     while (Math.abs(p.bounceAccX) >= 1 || Math.abs(p.bounceAccY) >= 1) {
-      const stepX = Math.sign(p.bounceAccX) * (Math.abs(p.bounceAccX) >= 1 ? 1 : 0);
-      const stepY = Math.sign(p.bounceAccY) * (Math.abs(p.bounceAccY) >= 1 ? 1 : 0);
-      if (Math.abs(p.bounceAccX) >= 1) p.bounceAccX -= stepX;
-      if (Math.abs(p.bounceAccY) >= 1) p.bounceAccY -= stepY;
-
-      const rawX = p.x + stepX, rawY = p.y + stepY;
+      const sx = Math.sign(p.bounceAccX) * (Math.abs(p.bounceAccX) >= 1 ? 1 : 0);
+      const sy = Math.sign(p.bounceAccY) * (Math.abs(p.bounceAccY) >= 1 ? 1 : 0);
+      p.bounceAccX -= sx; p.bounceAccY -= sy;
+      let rawX = p.x + sx, rawY = p.y + sy;
       if (rawX < 0 || rawX >= COLS) { bounceOffWall(p); p.bounceAccX = 0; }
       if (rawY < 0 || rawY >= ROWS) { bounceOffWall(p); p.bounceAccY = 0; }
-
-      const nx = Math.max(0, Math.min(COLS - 1, rawX));
-      const ny = Math.max(0, Math.min(ROWS - 1, rawY));
+      const nx = Math.max(0, Math.min(COLS - 1, rawX)), ny = Math.max(0, Math.min(ROWS - 1, rawY));
       const tile = grid[ny][nx];
-
       if (tile === 1) {
-        p.x = nx; p.y = ny; p.rvx = 0; p.rvy = 0; p.spin = 0; p.bounceAccX = 0; p.bounceAccY = 0;
-        grid[ny][nx] = 2; scrapLife[ny][nx] = 7.0; p.kills++;
-        spawnParticles(nx, ny, cssVar('--cell'), 10, 1.4);
-        addRing(nx, ny, cssVar('--cell'), 1.8);
-        addFloat(nx, ny, '¡FRENO!', cssVar('--cell'));
-        shake = Math.max(shake, 10);
-        beep(200, 0.08, 'square', 0.06, 80);
-        break;
+        p.x = nx; p.y = ny; p.rvx = 0; p.rvy = 0; grid[ny][nx] = 2; scrapLife[ny][nx] = 7.0; p.kills++;
+        spawnParticles(nx, ny, cssVar('--cell'), 10, 1.4); addFloat(nx, ny, '¡FRENO!', cssVar('--cell')); break;
       } else if (tile === 2) {
-        p.x = nx; p.y = ny; collectScrapAt(p, nx, ny);
-        p.rvx *= SCRAP_SLOW; p.rvy *= SCRAP_SLOW; p.bounceAccX = 0; p.bounceAccY = 0;
-        spawnParticles(nx, ny, cssVar('--scrap'), 8, 1.0);
-        addFloat(nx, ny, '¡LENTO!', cssVar('--scrap'));
-      } else if (tile === 3) {
-        p.x = nx; p.y = ny; p.rvx = 0; p.rvy = 0; p.spin = 0; p.bounceAccX = 0; p.bounceAccY = 0;
-        grid[ny][nx] = 0; p.stun = 0.9; p.combo = 0; p.comboTimer = 0;
-        shake = 12; spawnParticles(nx, ny, cssVar('--hostile'), 16, 1.5);
-        addRing(nx, ny, cssVar('--hostile'), 2.0);
-        addFloat(nx, ny, 'ATURDIDO!', cssVar('--hostile'));
-        beep(130, 0.25, 'sawtooth', 0.09, 60);
-        break;
-      } else {
-        p.x = nx; p.y = ny;
-      }
-
-      const other = p === p1 ? p2 : p1;
-      if (p.x === other.x && p.y === other.y && !isHunter(p)) {
-        p.rvx = 0; p.rvy = 0; p.spin = 0; p.bounceAccX = 0; p.bounceAccY = 0;
-        addFloat(p.x, p.y, '¡REBOTE!', '#ffffff');
-        break;
-      }
+        p.x = nx; p.y = ny; collectScrapAt(p, nx, ny); p.rvx *= SCRAP_SLOW; p.rvy *= SCRAP_SLOW;
+      } else if (tile === 3) { p.x = nx; p.y = ny; p.rvx = 0; p.rvy = 0; hitHostile(p, nx, ny); break; }
+      else { p.x = nx; p.y = ny; }
     }
   }
 
-  function handlePlayerBounce(mover, other, oldX, oldY, dirX, dirY) {
-    if (isHunter(mover)) return false;
-    const bx = dirX !== 0 ? -dirX : Math.sign(mover.x - other.x) || -1;
-    const by = dirY !== 0 ? -dirY : Math.sign(mover.y - other.y) || -1;
-    const norm = Math.hypot(bx, by) || 1;
-    startBounce(mover, bx / norm, by / norm, BOUNCE_TILES * 2.2);
-    const pushDx = Math.sign(other.x - oldX) || bx;
-    const pushDy = Math.sign(other.y - oldY) || by;
-    const nx = Math.max(0, Math.min(COLS - 1, other.x + pushDx));
-    const ny = Math.max(0, Math.min(ROWS - 1, other.y + pushDy));
-    if (!(nx === mover.x && ny === mover.y)) { other.x = nx; other.y = ny; }
-    shake = Math.max(shake, 12); flash = Math.max(flash, 0.45);
-    spawnParticles(oldX, oldY, '#ffffff', 16, 1.5);
-    spawnParticles(oldX, oldY, mover.color, 10, 1.2);
-    addRing(oldX, oldY, '#ffffff', 2.2);
-    addFloat((oldX + other.x) / 2, (oldY + other.y) / 2, '¡REBOTE!', '#ffffff');
-    bounceSfx(1.1);
-    return true;
-  }
-
   function movePlayer(p, dx, dy) {
-    if (p.stun > 0 || (dx === 0 && dy === 0)) return;
-    const oldX = p.x, oldY = p.y;
-    const nx = Math.max(0, Math.min(COLS - 1, p.x + dx));
-    const ny = Math.max(0, Math.min(ROWS - 1, p.y + dy));
+    if (p.stun > 0 || (!dx && !dy)) return;
+    const ox = p.x, oy = p.y;
+    const nx = Math.max(0, Math.min(COLS - 1, p.x + dx)), ny = Math.max(0, Math.min(ROWS - 1, p.y + dy));
     const other = p === p1 ? p2 : p1;
-    if (nx === other.x && ny === other.y) {
-      if (!isHunter(p)) { handlePlayerBounce(p, other, oldX, oldY, dx, dy); return; }
-      if (!isHunter(other)) {
-        const px = Math.max(0, Math.min(COLS - 1, other.x + dx));
-        const py = Math.max(0, Math.min(ROWS - 1, other.y + dy));
-        if (!(px === other.x && py === other.y)) { other.x = px; other.y = py; }
-        spawnParticles(px, py, cssVar('--hunter'), 10, 1.2);
-        addRing(px, py, cssVar('--hunter'), 1.6);
-        addFloat(px, py, '¡EMPUJADO!', cssVar('--hunter'));
-      }
+    if (nx === other.x && ny === other.y && !isHunter(p)) {
+      const bx = dx || -Math.sign(other.x - ox) || -1, by = dy || -Math.sign(other.y - oy) || -1;
+      const norm = Math.hypot(-bx, -by) || 1;
+      startBounce(p, -bx / norm, -by / norm, BOUNCE_TILES * 2.2);
+      shake = Math.max(shake, 12); flash = Math.max(flash, 0.4);
+      spawnParticles(ox, oy, '#fff', 14, 1.4); addRing(ox, oy, '#fff', 2.0);
+      addFloat(ox, oy, '¡REBOTE!', '#fff'); bounceSfx(1.1); return;
     }
     p.x = nx; p.y = ny;
     if (p.cannibalTimer > 0) tryCannibalBite(p, other);
     const tile = grid[ny][nx];
     if (tile === 2) collectScrapAt(p, nx, ny);
-    else if (tile === 3) {
-      grid[ny][nx] = 0; p.stun = 0.9; p.combo = 0; p.comboTimer = 0;
-      shake = 10; spawnParticles(nx, ny, cssVar('--hostile'), 14, 1.4);
-      addRing(nx, ny, cssVar('--hostile'), 1.8);
-      addFloat(nx, ny, 'ATURDIDO!', cssVar('--hostile')); beep(130, 0.25, 'sawtooth', 0.09, 60);
-    } else if (tile === 1) {
+    else if (tile === 3) hitHostile(p, nx, ny);
+    else if (tile === 1) {
       grid[ny][nx] = 2; scrapLife[ny][nx] = 7.0; p.kills++;
       spawnParticles(nx, ny, cssVar('--cell'), 5, 0.9); beep(300, 0.04, 'square', 0.03, 180);
     }
+    applyMagnet(p);
   }
 
-  let moveTimer1 = 0, moveTimer2 = 0, botTimer = 0;
-
-  function botPathCost(fromX, fromY, toX, toY) {
-    let cost = Math.abs(toX - fromX) + Math.abs(toY - fromY);
-    if (grid[toY][toX] === 3) cost += 6;
-    const stepX = Math.sign(toX - fromX), stepY = Math.sign(toY - fromY);
-    const midX = fromX + stepX, midY = fromY + stepY;
-    if (midX >= 0 && midX < COLS && midY >= 0 && midY < ROWS && grid[midY][midX] === 3) cost += 4;
-    return cost;
-  }
-
+  let moveTimer1 = 0, botTimer = 0;
   function updateBot(dt) {
-    let interval = mode === 'bot-easy' ? 0.28 : mode === 'bot-med' ? 0.19 : 0.075;
+    const p1UpgTotal = Object.values(save.upgrades).reduce((a, b) => a + b, 0);
+    let interval = mode === 'bot-easy' ? 0.20 : mode === 'bot-med' ? 0.12 : 0.065;
+    if (mode === 'bot-hard' && p1UpgTotal >= 5) interval *= 0.8;
+    if (mode === 'bot-hard' && p1UpgTotal >= 9) interval *= 0.9;
     if (hunterMode === 'p2') interval *= 0.85;
-    botTimer -= dt;
-    if (botTimer > 0) return;
-    botTimer = interval;
-
+    botTimer -= dt; if (botTimer > 0) return; botTimer = interval;
     let target = null;
-    if (cherry.active && p2.cannibalTimer <= 0) {
-      const dCherry = Math.abs(cherry.x - p2.x) + Math.abs(cherry.y - p2.y);
-      const maxChase = mode === 'bot-hard' ? 20 : mode === 'bot-med' ? 14 : 8;
-      if (dCherry <= maxChase) target = { x: cherry.x, y: cherry.y, t: 'cherry' };
-    }
-    if (!target && p2.cannibalTimer > 0) {
-      const dToP1 = Math.abs(p1.x - p2.x) + Math.abs(p1.y - p2.y);
-      const chaseRange = mode === 'bot-hard' ? 14 : mode === 'bot-med' ? 10 : 5;
-      if (dToP1 <= chaseRange) target = { x: p1.x, y: p1.y, t: 'hunt' };
-    }
+    if (cherry.active && p2.cannibalTimer <= 0 && Math.abs(cherry.x - p2.x) + Math.abs(cherry.y - p2.y) <= 14) {
+      target = { x: cherry.x, y: cherry.y, t: 'cherry' };
+    } else if (p2.cannibalTimer > 0) target = { x: p1.x, y: p1.y, t: 'hunt' };
     if (!target) {
-      let best = null, bestCost = Infinity;
+      let bestCost = Infinity;
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         if (grid[y][x] === 2) {
-          const c = botPathCost(p2.x, p2.y, x, y);
-          if (c < bestCost) { bestCost = c; best = { x, y, t: 2 }; }
+          const c = Math.abs(x - p2.x) + Math.abs(y - p2.y);
+          if (c < bestCost) { bestCost = c; target = { x, y, t: 2 }; }
         }
       }
-      if (!best) {
-        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-          if (grid[y][x] === 1) {
-            const c = botPathCost(p2.x, p2.y, x, y);
-            if (c < bestCost) { bestCost = c; best = { x, y, t: 1 }; }
-          }
+      if (!target) for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (grid[y][x] === 1) {
+          const c = Math.abs(x - p2.x) + Math.abs(y - p2.y);
+          if (c < bestCost) { bestCost = c; target = { x, y, t: 1 }; }
         }
       }
-      target = best;
     }
     if (!target) return;
-
-    if (target.x === p2.x && target.y === p2.y) {
-      if (target.t === 'cherry') tryPickCherry(p2);
-      else if (target.t === 2) collectScrapAt(p2, p2.x, p2.y);
-      else if (target.t === 1) attack(p2);
-      else if (target.t === 'hunt') { attack(p2); tryCannibalBite(p2, p1); }
-      return;
-    }
     const dist = Math.abs(target.x - p2.x) + Math.abs(target.y - p2.y);
-    if ((target.t === 1 || target.t === 'hunt') && dist <= 1) {
-      attack(p2); if (target.t === 'hunt') tryCannibalBite(p2, p1); return;
-    }
+    if ((target.t === 1 || target.t === 'hunt') && dist <= 1) { attack(p2); return; }
     const dx = Math.sign(target.x - p2.x), dy = Math.sign(target.y - p2.y);
     if (Math.abs(target.x - p2.x) >= Math.abs(target.y - p2.y)) movePlayer(p2, dx, 0);
     else movePlayer(p2, 0, dy);
@@ -768,477 +744,294 @@
   function update(dt) {
     if (celebration.active) {
       celebration.timer -= dt;
-      // El ganador se mueve y baila (gira/salta visualmente en draw)
-      if (celebration.winner === p1) {
-        moveTimer1 -= dt;
-        if (moveTimer1 <= 0) {
-          let dx = 0, dy = 0;
-          if (keys['KeyW'] || keys['ArrowUp'] || joyDy < -0.4) dy = -1;
-          else if (keys['KeyS'] || keys['ArrowDown'] || joyDy > 0.4) dy = 1;
-          if (keys['KeyA'] || keys['ArrowLeft'] || joyDx < -0.4) dx = -1;
-          else if (keys['KeyD'] || keys['ArrowRight'] || joyDx > 0.4) dx = 1;
-          if (dx || dy) { p1.x = Math.max(0, Math.min(COLS - 1, p1.x + dx)); p1.y = Math.max(0, Math.min(ROWS - 1, p1.y + dy)); moveTimer1 = 0.085; }
-        }
-      }
-      // Confeti continuo
-      if (Math.random() < dt * 25) {
+      if (Math.random() < dt * (save.activeSkin === 'crown' ? 40 : 22)) {
         spawnParticles(celebration.winner.x, celebration.winner.y, ['#ff3b6b','#f2cc60','#39d353','#00e5ff'][Math.floor(Math.random()*4)], 1, 1.2);
       }
       particles.forEach(pt => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; });
       particles = particles.filter(pt => pt.life > 0);
-      floats.forEach(f => { f.y -= 28 * dt; f.life -= dt; });
-      floats = floats.filter(f => f.life > 0);
-      rings.forEach(r => { r.r += (r.maxR - r.r) * dt * 8; r.life -= dt; });
-      rings = rings.filter(r => r.life > 0);
-      shake = Math.max(0, shake - dt * 25);
-      flash = Math.max(0, flash - dt * 3);
+      floats.forEach(f => { f.y -= 28 * dt; f.life -= dt; }); floats = floats.filter(f => f.life > 0);
+      rings.forEach(r => { r.r += (r.maxR - r.r) * dt * 8; r.life -= dt; }); rings = rings.filter(r => r.life > 0);
       if (celebration.timer <= 0) { celebration.active = false; showEndScreen(); }
       return;
     }
-
     if (!running || paused) return;
     timeLeft = Math.max(0, timeLeft - dt);
     if (timeLeft <= 0) { endGame(); return; }
 
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      if (grid[y][x] === 2) { scrapLife[y][x] -= dt; if (scrapLife[y][x] <= 0) grid[y][x] = 0; }
-    }
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === 2) { scrapLife[y][x] -= dt; if (scrapLife[y][x] <= 0) grid[y][x] = 0; }
     [p1, p2].forEach(p => {
-      if (p.atkCd > 0) p.atkCd -= dt;
-      if (p.biteCd > 0) p.biteCd -= dt;
-      if (p.stun > 0) p.stun -= dt;
-      if (p.comboTimer > 0) { p.comboTimer -= dt; if (p.comboTimer <= 0) p.combo = 0; }
+      if (p.atkCd > 0) p.atkCd -= dt; if (p.biteCd > 0) p.biteCd -= dt; if (p.stun > 0) p.stun -= dt;
+      if (p.comboTimer > 0) { p.comboTimer -= dt; if (p.comboTimer <= 0) { p.combo = 0; p.comboCount = 0; } }
       if (p.cannibalTimer > 0) p.cannibalTimer = Math.max(0, p.cannibalTimer - dt);
       updateBouncePhysics(p, dt);
     });
 
-    let speed1 = hunterMode === 'p1' ? 0.065 : 0.085;
+    if (autoAttack && p1.atkCd <= 0 && p1.stun <= 0 && hasTargetInRadius(p1, 1)) attack(p1);
+    if (p2.atkCd <= 0 && p2.stun <= 0 && hasTargetInRadius(p2, 1)) attack(p2);
 
     if (Math.abs(p1.rvx) < 0.05 && Math.abs(p1.rvy) < 0.05) {
       moveTimer1 -= dt;
       if (moveTimer1 <= 0) {
         let dx = 0, dy = 0;
-        if (keys['KeyW'] || keys['ArrowUp'] || joyDy < -0.4) dy = -1;
-        else if (keys['KeyS'] || keys['ArrowDown'] || joyDy > 0.4) dy = 1;
-        if (keys['KeyA'] || keys['ArrowLeft'] || joyDx < -0.4) dx = -1;
-        else if (keys['KeyD'] || keys['ArrowRight'] || joyDx > 0.4) dx = 1;
-        if (dx || dy) { movePlayer(p1, dx, dy); moveTimer1 = speed1; }
+        if (keys['KeyW'] || keys['ArrowUp'] || joyDy < -0.35) dy = -1;
+        else if (keys['KeyS'] || keys['ArrowDown'] || joyDy > 0.35) dy = 1;
+        if (keys['KeyA'] || keys['ArrowLeft'] || joyDx < -0.35) dx = -1;
+        else if (keys['KeyD'] || keys['ArrowRight'] || joyDx > 0.35) dx = 1;
+        if (dx || dy) { movePlayer(p1, dx, dy); moveTimer1 = hunterMode === 'p1' ? 0.065 : 0.085; }
       }
     }
     updateBot(dt);
 
-    if (p1.x === p2.x && p1.y === p2.y) {
-      if (p1.cannibalTimer > 0) tryCannibalBite(p1, p2);
-      if (p2.cannibalTimer > 0) tryCannibalBite(p2, p1);
-      if (!isHunter(p1) && !isHunter(p2)) {
-        const dx = Math.random() < 0.5 ? 1 : -1, dy = Math.random() < 0.5 ? 1 : -1;
-        p1.x = Math.max(0, Math.min(COLS - 1, p1.x + dx));
-        p1.y = Math.max(0, Math.min(ROWS - 1, p1.y + dy));
-        p2.x = Math.max(0, Math.min(COLS - 1, p2.x - dx));
-        p2.y = Math.max(0, Math.min(ROWS - 1, p2.y - dy));
-        spawnParticles(p1.x, p1.y, '#ffffff', 10, 1.2);
-      }
-    } else {
-      tryCannibalBite(p1, p2); tryCannibalBite(p2, p1);
-    }
-
-    gliderTimer += dt;
-    if (gliderTimer >= GLIDER_EVERY) { gliderTimer = 0; spawnGlider(); }
-
+    gliderTimer += dt; if (gliderTimer >= GLIDER_EVERY) { gliderTimer = 0; spawnGlider(); }
     if (!cherry.active) { cherry.cooldown -= dt; if (cherry.cooldown <= 0) spawnCherry(); }
     else { tryPickCherry(p1); tryPickCherry(p2); }
 
-    lastTick += dt;
-    if (lastTick >= 0.38) { lastTick = 0; stepConway(); }
-
+    lastTick += dt; if (lastTick >= 0.38) { lastTick = 0; stepConway(); }
     particles.forEach(pt => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; });
     particles = particles.filter(pt => pt.life > 0);
-    floats.forEach(f => { f.y -= 28 * dt; f.life -= dt; });
-    floats = floats.filter(f => f.life > 0);
-    rings.forEach(r => { r.r += (r.maxR - r.r) * dt * 8; r.life -= dt; });
-    rings = rings.filter(r => r.life > 0);
-
-    shake = Math.max(0, shake - dt * 25);
-    flash = Math.max(0, flash - dt * 3);
+    floats.forEach(f => { f.y -= 28 * dt; f.life -= dt; }); floats = floats.filter(f => f.life > 0);
+    rings.forEach(r => { r.r += (r.maxR - r.r) * dt * 8; r.life -= dt; }); rings = rings.filter(r => r.life > 0);
+    shake = Math.max(0, shake - dt * 25); flash = Math.max(0, flash - dt * 3);
     updateHUD();
   }
 
   function updateHUD() {
     document.getElementById('s1').textContent = p1.score;
     document.getElementById('s2').textContent = p2.score;
-    const h1 = hunterMode === 'p1' ? ' 🩸CAZADOR' : '';
-    const h2 = hunterMode === 'p2' ? ' 🩸CAZADOR' : '';
     document.getElementById('c1').textContent =
-      (p1.combo > 1 ? `COMBO x${p1.combo}` : '') +
-      (p1.cannibalTimer > 0 ? ` 🍒 ${p1.cannibalTimer.toFixed(0)}s` : '') +
-      (p1.stun > 0 ? ' ATURDIDO' : '') + h1;
-    document.getElementById('c2').textContent =
-      (p2.combo > 1 ? `COMBO x${p2.combo}` : '') +
-      (p2.cannibalTimer > 0 ? ` 🍒 ${p2.cannibalTimer.toFixed(0)}s` : '') +
-      (p2.stun > 0 ? ' ATURDIDO' : '') + h2;
+      (p1.shields > 0 ? `🛡${p1.shields} ` : '') + (p1.combo > 1 ? `x${p1.combo}` : (p1.comboCount > 0 ? `${p1.comboCount}/3` : '')) +
+      (p1.cannibalTimer > 0 ? ` 🍒${p1.cannibalTimer.toFixed(0)}s` : '');
+    document.getElementById('c2').textContent = (p2.combo > 1 ? `x${p2.combo}` : '') + (p2.cannibalTimer > 0 ? ` 🍒${p2.cannibalTimer.toFixed(0)}s` : '');
     document.getElementById('timer').textContent = Math.ceil(timeLeft);
-
-    const pct = (timeLeft / ROUND_TIME) * 100;
     const bar = document.getElementById('timeBar');
-    bar.style.width = `${pct}%`;
+    bar.style.width = `${(timeLeft / ROUND_TIME) * 100}%`;
     bar.style.background = timeLeft > 30 ? cssVar('--cell') : timeLeft > 15 ? cssVar('--scrap') : cssVar('--hostile');
-
-    let alive = 0;
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === 1 || grid[y][x] === 3) alive++;
-    document.getElementById('cellCount').textContent = `Células vivas: ${alive}`;
+    let alive = 0; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (grid[y][x] === 1 || grid[y][x] === 3) alive++;
+    document.getElementById('cellCount').textContent = `Vivas: ${alive} · 🪙${save.bio}`;
   }
 
   function draw() {
-    if (!grid || grid.length !== ROWS || !grid[0] || grid[0].length !== COLS) return;
-
-    const LW = COLS * CELL, LH = ROWS * CELL;
-    const danger = hunterMode !== 'none';
+    if (!grid.length || grid.length !== ROWS) return;
+    const LW = COLS * CELL, LH = ROWS * CELL, danger = hunterMode !== 'none', now = performance.now();
     ctx.save();
     if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-
     ctx.fillStyle = danger ? cssVar('--board-danger') : cssVar('--board-bg');
     ctx.fillRect(0, 0, LW, LH);
-
     ctx.strokeStyle = danger ? cssVar('--grid-danger') : cssVar('--grid-line');
     ctx.lineWidth = 1;
     for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, LH); ctx.stroke(); }
     for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(LW, y * CELL); ctx.stroke(); }
 
-    const now = performance.now();
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
       const t = grid[y][x]; if (!t) continue;
       const px = x * CELL, py = y * CELL;
-      if (t === 1) {
-        ctx.fillStyle = cssVar('--cell');
-        ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4);
-      } else if (t === 3) {
-        ctx.fillStyle = cssVar('--hostile');
-        ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
-        ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.6;
-        ctx.strokeRect(px + 2, py + 2, CELL - 4, CELL - 4);
-        ctx.globalAlpha = 1;
+      if (t === 1) { ctx.fillStyle = cssVar('--cell'); ctx.fillRect(px + 2, py + 2, CELL - 4, CELL - 4); }
+      else if (t === 3) {
+        ctx.fillStyle = cssVar('--hostile'); ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+        ctx.strokeStyle = '#fff'; ctx.globalAlpha = 0.6; ctx.strokeRect(px + 2, py + 2, CELL - 4, CELL - 4); ctx.globalAlpha = 1;
       } else if (t === 2) {
         if (scrapLife[y][x] < 2.0 && Math.floor(now / 120) % 2 === 0) continue;
-        ctx.fillStyle = cssVar('--scrap');
-        ctx.beginPath(); ctx.arc(px + CELL / 2, py + CELL / 2, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = cssVar('--scrap'); ctx.beginPath(); ctx.arc(px + CELL / 2, py + CELL / 2, 5, 0, Math.PI * 2); ctx.fill();
       }
     }
 
     if (cherry.active) {
-      const cx = cherry.x * CELL + CELL / 2, cy = cherry.y * CELL + CELL / 2;
-      const pulse = 1 + Math.sin(performance.now() / 180) * 0.18;
-      ctx.save();
-      ctx.fillStyle = cssVar('--cherry');
-      ctx.shadowColor = cssVar('--cherry');
-      ctx.shadowBlur = 16;
-      ctx.beginPath(); ctx.arc(cx, cy, 7 * pulse, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = cssVar('--cell');
-      ctx.fillRect(cx - 1, cy - 10, 2, 4);
-      if (p2.cannibalTimer <= 0) {
-        const bx = p2.x * CELL + CELL / 2, by = p2.y * CELL + CELL / 2;
-        const d = Math.abs(cherry.x - p2.x) + Math.abs(cherry.y - p2.y);
-        const maxChase = mode === 'bot-hard' ? 20 : mode === 'bot-med' ? 14 : 8;
-        if (d <= maxChase) {
-          ctx.save();
-          ctx.strokeStyle = cssVar('--cherry'); ctx.globalAlpha = 0.5;
-          ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(cx, cy); ctx.stroke();
-          ctx.restore();
-        }
-      }
+      const cx = cherry.x * CELL + CELL / 2, cy = cherry.y * CELL + CELL / 2, pulse = 1 + Math.sin(now / 180) * 0.18;
+      ctx.save(); ctx.fillStyle = cssVar('--cherry'); ctx.shadowColor = cssVar('--cherry'); ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(cx, cy, 7 * pulse, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.fillStyle = cssVar('--cell'); ctx.fillRect(cx - 1, cy - 10, 2, 4);
     }
 
-    // Aura caníbal
-    [p1, p2].forEach(p => {
-      if (p.cannibalTimer > 0) {
-        const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
-        const r = 18 + Math.sin(performance.now() / 120) * 5;
-        ctx.save();
-        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-        grad.addColorStop(0, cssVar('--cherry'));
-        grad.addColorStop(1, 'rgba(255,59,107,0)');
-        ctx.globalAlpha = 0.55; ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-    });
-
-    // Jugadores (con rebote caótico y baile si celebra)
     [p1, p2].forEach(p => {
       const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
       const inBounce = Math.abs(p.rvx) > 0.2 || Math.abs(p.rvy) > 0.2;
-      const isCelebrating = celebration.active && celebration.winner === p;
+      const isCeleb = celebration.active && celebration.winner === p;
+      const isCyber = p === p1 && save.activeSkin === 'cyber';
+      const isCrown = p === p1 && save.activeSkin === 'crown';
 
+      if (p.cannibalTimer > 0 || isCyber) {
+        const r = 18 + Math.sin(now / 120) * 5;
+        ctx.save();
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        grad.addColorStop(0, isCyber ? '#ff2e88' : cssVar('--cherry'));
+        grad.addColorStop(1, 'rgba(255,59,107,0)');
+        ctx.globalAlpha = 0.5; ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
       if (inBounce) {
-        ctx.save();
-        ctx.strokeStyle = p.color; ctx.globalAlpha = 0.4; ctx.lineWidth = 6; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - p.rvx * 10, cy - p.rvy * 10); ctx.stroke();
-        ctx.restore();
+        ctx.save(); ctx.strokeStyle = p.color; ctx.globalAlpha = 0.4; ctx.lineWidth = 6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - p.rvx * 10, cy - p.rvy * 10); ctx.stroke(); ctx.restore();
       }
+      let bounceY = 0, scale = 1, rot = 0;
+      if (isCeleb) { const t = now / 1000; bounceY = Math.abs(Math.sin(t * 6)) * 10; scale = 1 + Math.sin(t * 10) * 0.18; rot = t * 6; }
 
-      // Foco/baile del ganador
-      let bounceY = 0, scale = 1, extraRot = 0;
-      if (isCelebrating) {
-        const t = performance.now() / 1000;
-        bounceY = Math.abs(Math.sin(t * 6)) * 10;
-        scale = 1 + Math.sin(t * 10) * 0.18;
-        extraRot = t * 6;
-        // Aura brillante
-        ctx.save();
-        const glow = ctx.createRadialGradient(cx, cy - bounceY, 3, cx, cy - bounceY, 30);
-        glow.addColorStop(0, p.color);
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.globalAlpha = 0.45; ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(cx, cy - bounceY, 30, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-
-      ctx.save();
-      ctx.translate(cx, cy - bounceY);
-      ctx.scale(scale, scale);
-      if (inBounce) ctx.rotate(p.spin * 0.12);
-      if (isCelebrating) ctx.rotate(extraRot);
+      ctx.save(); ctx.translate(cx, cy - bounceY); ctx.scale(scale, scale);
+      if (inBounce) ctx.rotate(p.spin * 0.12); if (isCeleb) ctx.rotate(rot);
       ctx.fillStyle = p.stun > 0 ? cssVar('--muted') : p.color;
       ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = p.cannibalTimer > 0 ? cssVar('--cherry') : '#ffffff';
-      ctx.lineWidth = p.cannibalTimer > 0 ? 3.5 : (p.combo > 1 ? 2.5 : 1.2);
-      ctx.stroke();
-      if (inBounce) {
-        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.9;
-        ctx.beginPath(); ctx.arc(-3, -2, 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(3, 2, 1.8, 0, Math.PI * 2); ctx.fill();
-      }
-      if (isCelebrating) {
-        // Estrellitas alrededor
-        for (let i = 0; i < 4; i++) {
-          const a = extraRot + i * Math.PI / 2;
-          ctx.fillStyle = ['#ff3b6b','#f2cc60','#39d353','#00e5ff'][i];
-          ctx.fillRect(Math.cos(a) * 15 - 1.5, Math.sin(a) * 15 - 1.5, 3, 3);
-        }
-      }
+      ctx.strokeStyle = isCyber ? '#ff2e88' : (p.cannibalTimer > 0 ? cssVar('--cherry') : '#fff');
+      ctx.lineWidth = (p.cannibalTimer > 0 || isCyber) ? 3.2 : (p.combo > 1 ? 2.5 : 1.2); ctx.stroke();
       ctx.restore();
 
-      if (p.cannibalTimer > 0 && !isCelebrating) {
-        ctx.fillStyle = cssVar('--cherry'); ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      if (p.shields > 0) {
+        ctx.save(); ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.arc(cx, cy - bounceY, 13, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      if (isCrown) {
+        ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('👑', cx, cy - 13 - bounceY);
+      } else if (p.cannibalTimer > 0 && !isCeleb) {
+        ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('🍒', cx, cy - 13);
       }
-      if (p.stun > 0) {
-        ctx.fillStyle = cssVar('--muted'); ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('💫', cx, cy - 13);
-      }
-      if (isHunter(p)) {
-        ctx.strokeStyle = cssVar('--hunter'); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, cy - bounceY, 12 * scale, 0, Math.PI * 2); ctx.stroke();
-      }
     });
 
-    rings.forEach(r => {
-      const a = Math.max(0, r.life / r.maxLife);
-      ctx.save(); ctx.globalAlpha = a * 0.8; ctx.strokeStyle = r.color; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    });
-
-    particles.forEach(pt => {
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      const s = pt.size || 4;
-      ctx.fillRect(pt.x - s / 2, pt.y - s / 2, s, s);
-    });
-    ctx.globalAlpha = 1;
-
-    ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-    floats.forEach(f => {
-      ctx.globalAlpha = Math.max(0, f.life / 0.9); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
-    });
+    rings.forEach(r => { ctx.save(); ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.8; ctx.strokeStyle = r.color; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); });
+    particles.forEach(pt => { ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife); ctx.fillStyle = pt.color; const s = pt.size || 4; ctx.fillRect(pt.x - s / 2, pt.y - s / 2, s, s); });
+    ctx.globalAlpha = 1; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+    floats.forEach(f => { ctx.globalAlpha = Math.max(0, f.life / 0.9); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y); });
     ctx.globalAlpha = 1;
 
     if (celebration.active) {
       for (let i = 0; i < 60; i++) {
-        const t = performance.now() / 1000 + i;
-        const x = (i * 37 + t * 90) % LW, y = (i * 53 + t * 140) % LH;
-        ctx.fillStyle = ['#ff3b6b','#f2cc60','#39d353','#00e5ff'][i % 4];
-        ctx.fillRect(x, y, 4, 4);
+        const t = now / 1000 + i; ctx.fillStyle = ['#ff3b6b','#f2cc60','#39d353','#00e5ff'][i % 4];
+        ctx.fillRect((i * 37 + t * 90) % LW, (i * 53 + t * 140) % LH, 4, 4);
       }
-      ctx.save();
-      ctx.font = '900 42px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = celebration.winner.color; ctx.shadowColor = celebration.winner.color; ctx.shadowBlur = 20;
-      ctx.fillText('¡VICTORIA J1!', LW / 2, 90);
-      ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = cssVar('--text'); ctx.shadowBlur = 0;
-      ctx.fillText(`Celebrando... ${celebration.timer.toFixed(1)}s`, LW / 2, 125);
-      ctx.restore();
+      ctx.save(); ctx.font = '900 36px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = celebration.winner.color; ctx.shadowColor = celebration.winner.color; ctx.shadowBlur = 18;
+      ctx.fillText(celebration.winner === p1 ? '¡VICTORIA J1!' : 'GANÓ EL BOT', LW / 2, 90); ctx.restore();
     }
-
     if (danger) {
       const vg = ctx.createRadialGradient(LW/2, LH/2, Math.min(LW,LH)*0.25, LW/2, LH/2, Math.max(LW,LH)*0.75);
-      vg.addColorStop(0, 'rgba(255, 46, 136, 0)'); vg.addColorStop(1, 'rgba(255, 20, 70, 0.35)');
+      vg.addColorStop(0, 'rgba(255,46,136,0)'); vg.addColorStop(1, 'rgba(255,20,70,0.35)');
       ctx.fillStyle = vg; ctx.fillRect(0, 0, LW, LH);
     }
-
-    if (flash > 0) { ctx.fillStyle = `rgba(255, 59, 107, ${flash * 0.25})`; ctx.fillRect(0, 0, LW, LH); }
+    if (flash > 0) { ctx.fillStyle = `rgba(255,59,107,${flash * 0.25})`; ctx.fillRect(0, 0, LW, LH); }
     ctx.restore();
   }
 
-  function loop(ts) {
-    const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016);
-    lastFrame = ts;
-    update(dt);
-    draw();
-    requestAnimationFrame(loop);
-  }
+  function loop(ts) { const dt = Math.min(0.05, (ts - lastFrame) / 1000 || 0.016); lastFrame = ts; update(dt); draw(); requestAnimationFrame(loop); }
 
   function startGame() {
-    initAudio();
-    mode = document.getElementById('modeSelect').value;
-    document.getElementById('p2Label').textContent = 'Bot IA';
-    p1.x = 8; p1.y = 15; p1.score = 0; p1.combo = 0; p1.comboTimer = 0; p1.stun = 0;
+    initAudio(); resizeCanvas(); mode = document.getElementById('modeSelect').value;
+    p1.x = Math.floor(COLS * 0.2); p1.y = Math.floor(ROWS / 2); p1.score = 0; p1.combo = 0; p1.comboCount = 0; p1.comboTimer = 0; p1.stun = 0;
     p1.maxCombo = 0; p1.kills = 0; p1.scraps = 0; p1.cannibalTimer = 0; p1.biteCd = 0; p1.bites = 0;
-    p1.rvx = 0; p1.rvy = 0; p1.bounceAccX = 0; p1.bounceAccY = 0; p1.spin = 0;
-    p2.x = 39; p2.y = 15; p2.score = 0; p2.combo = 0; p2.comboTimer = 0; p2.stun = 0;
+    p1.shields = save.upgrades.shield || 0; p1.rvx = 0; p1.rvy = 0; p1.bounceAccX = 0; p1.bounceAccY = 0;
+    p2.x = Math.floor(COLS * 0.8); p2.y = Math.floor(ROWS / 2); p2.score = 0; p2.combo = 0; p2.comboCount = 0; p2.comboTimer = 0; p2.stun = 0;
     p2.maxCombo = 0; p2.kills = 0; p2.scraps = 0; p2.cannibalTimer = 0; p2.biteCd = 0; p2.bites = 0;
-    p2.rvx = 0; p2.rvy = 0; p2.bounceAccX = 0; p2.bounceAccY = 0; p2.spin = 0;
+    p2.shields = 0; p2.rvx = 0; p2.rvy = 0; p2.bounceAccX = 0; p2.bounceAccY = 0;
     timeLeft = ROUND_TIME; lastTick = 0; particles = []; floats = []; rings = [];
     paused = false; conwayGen = 0; gliderTimer = 0; flash = 0;
     cherry = { x: -1, y: -1, cooldown: CHERRY_FIRST, active: false };
     celebration = { active: false, timer: 0, winner: null };
     document.getElementById('pauseOverlay').classList.add('hidden');
-    initGrid();
     document.getElementById('menu').classList.add('hidden');
+    document.getElementById('labOverlay').classList.add('hidden');
     document.getElementById('endScreen').classList.add('hidden');
-    running = true;
-    beep(440, 0.1, 'triangle', 0.08, 660);
+    initGrid(); running = true; beep(440, 0.1, 'triangle', 0.08, 660);
   }
 
   function endGame() {
-    const isNewRecord = saveRecordIfBetter();
-    renderRecord();
+    const won = p1.score > p2.score;
+    const isNewRecord = !save.record || p1.score > save.record.score;
+    if (isNewRecord) {
+      save.record = { score: p1.score, combo: Math.max(p1.maxCombo, save.record ? save.record.combo : 0), kills: p1.kills, scraps: p1.scraps, date: new Date().toLocaleDateString('es-AR') };
+    }
+    save.totalGames++; if (won) save.totalWins++; save.totalScraps += p1.scraps;
+    lastRewardInfo = calcBioReward({ scraps: p1.scraps, score: p1.score, won, mode, isNewRecord });
+    save.bio += lastRewardInfo.total;
+    writeSave(); renderBioAndRecord();
 
     if (p1.score !== p2.score) {
-      celebration.active = true;
-      celebration.timer = CELEBRATION_TIME;
-      celebration.winner = p1.score > p2.score ? p1 : p2;
-      running = false;
-      victorySfx();
-      if (isNewRecord) addFloat(p1.x, p1.y - 1, '¡NUEVO RÉCORD!', cssVar('--scrap'));
-      return;
+      celebration.active = true; celebration.timer = CELEBRATION_TIME; celebration.winner = won ? p1 : p2;
+      running = false; victorySfx(); return;
     }
     showEndScreen();
   }
 
   function showEndScreen() {
-    const title = document.getElementById('winnerTitle');
-    if (p1.score > p2.score) title.textContent = '¡GANÓ J1!';
-    else if (p2.score > p1.score) title.textContent = 'GANÓ EL BOT';
-    else title.textContent = '¡EMPATE!';
+    document.getElementById('winnerTitle').textContent = p1.score > p2.score ? '¡GANÓ J1!' : p2.score > p1.score ? 'GANÓ EL BOT' : '¡EMPATE!';
     document.getElementById('endStats').innerHTML =
-      `<b>J1:</b> ${p1.score} pts · ${p1.scraps} restos · ${p1.kills} bajas · combo máx x${p1.maxCombo} · mordidas ${p1.bites}<br>` +
-      `<b>Bot:</b> ${p2.score} pts · ${p2.scraps} restos · ${p2.kills} bajas · combo máx x${p2.maxCombo} · mordidas ${p2.bites}`;
-    const endRec = document.getElementById('endRecord');
-    if (record) {
-      endRec.innerHTML = `🏆 Récord local: <b>${record.score} pts</b> · combo x${record.combo} (${record.date})`;
-    } else {
-      endRec.innerHTML = '';
+      `<b>J1:</b> ${p1.score} pts · ${p1.scraps} restos · ${p1.kills} bajas · combo x${p1.maxCombo}<br>` +
+      `<b>Bot:</b> ${p2.score} pts · ${p2.scraps} restos · ${p2.kills} bajas`;
+    if (lastRewardInfo) {
+      document.getElementById('endBioBox').innerHTML =
+        `🪙 <b>+${lastRewardInfo.total} Biomasa</b> (Restos/Pts: +${lastRewardInfo.base}` +
+        (lastRewardInfo.winBonus ? ` · Victoria: +${lastRewardInfo.winBonus}` : '') +
+        (lastRewardInfo.recordBonus ? ` · Récord: +${lastRewardInfo.recordBonus}` : '') +
+        `) — Total: <b>${save.bio}🪙</b>`;
     }
+    document.getElementById('endRecord').innerHTML = save.record ? `🏆 Récord: <b>${save.record.score} pts</b> · combo x${save.record.combo}` : '';
     document.getElementById('endScreen').classList.remove('hidden');
   }
 
-  function togglePause() {
-    if (!running) return;
-    paused = !paused;
-    document.getElementById('pauseOverlay').classList.toggle('hidden', !paused);
-    if (!paused) lastFrame = performance.now();
-  }
+  function togglePause() { if (!running) return; paused = !paused; document.getElementById('pauseOverlay').classList.toggle('hidden', !paused); }
+  function openLab() { renderLab(); document.getElementById('menu').classList.add('hidden'); document.getElementById('endScreen').classList.add('hidden'); document.getElementById('labOverlay').classList.remove('hidden'); }
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); if (running && !paused) attack(p1); }
-    if (e.code === 'KeyM') {
-      muted = !muted;
-      document.getElementById('muteBtn').textContent = muted ? '🔇 Audio (M)' : '🔊 Audio (M)';
-    }
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
     if (e.code === 'KeyT') toggleTheme();
-    if (e.code === 'KeyP' || e.code === 'Escape') { if (running) { e.preventDefault(); togglePause(); } }
+    if (e.code === 'KeyM') { muted = !muted; document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊'; }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
-  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-  const joystick = document.getElementById('joystick');
-  const joyKnob = document.getElementById('joystickKnob');
-  const attackBtn = document.getElementById('attackBtn');
-  function updateJoystick(clientX, clientY) {
-    const rect = joystick.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    let dx = clientX - cx, dy = clientY - cy;
-    const max = rect.width / 2 - 12;
-    const len = Math.hypot(dx, dy);
+  wrap.addEventListener('pointerdown', e => {
+    if (!running || paused || e.target.closest('button, select, .overlay, .pause-overlay')) return;
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    const rect = wrap.getBoundingClientRect();
+    joyOriginX = e.clientX - rect.left; joyOriginY = e.clientY - rect.top;
+    fJoy.style.left = `${joyOriginX}px`; fJoy.style.top = `${joyOriginY}px`;
+    fJoy.classList.add('visible'); fKnob.style.transform = 'translate(0,0)';
+  });
+  wrap.addEventListener('pointermove', e => {
+    if (e.pointerId !== joyPointerId) return;
+    const rect = wrap.getBoundingClientRect();
+    let dx = (e.clientX - rect.left) - joyOriginX, dy = (e.clientY - rect.top) - joyOriginY;
+    const max = 42, len = Math.hypot(dx, dy);
     if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    fKnob.style.transform = `translate(${dx}px, ${dy}px)`;
     joyDx = dx / max; joyDy = dy / max;
-  }
-  function resetJoystick() { joyActive = false; joyDx = 0; joyDy = 0; joyKnob.style.transform = 'translate(0,0)'; }
-  joystick.addEventListener('pointerdown', e => { e.preventDefault(); joystick.setPointerCapture(e.pointerId); joyActive = true; updateJoystick(e.clientX, e.clientY); });
-  joystick.addEventListener('pointermove', e => { if (!joyActive) return; e.preventDefault(); updateJoystick(e.clientX, e.clientY); });
-  joystick.addEventListener('pointerup', e => { e.preventDefault(); resetJoystick(); });
-  joystick.addEventListener('pointercancel', resetJoystick);
-  attackBtn.addEventListener('pointerdown', e => { e.preventDefault(); if (running && !paused) attack(p1); });
+  });
+  function endJoy(e) { if (e.pointerId !== joyPointerId) return; joyPointerId = null; joyDx = 0; joyDy = 0; fJoy.classList.remove('visible'); }
+  wrap.addEventListener('pointerup', endJoy); wrap.addEventListener('pointercancel', endJoy);
+
+  document.getElementById('attackBtn').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (running && !paused) attack(p1); });
+  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.getElementById('attackBtn').classList.add('active');
 
   document.getElementById('startBtn').onclick = startGame;
   document.getElementById('replayBtn').onclick = startGame;
+  document.getElementById('openLabBtn').onclick = openLab;
+  document.getElementById('endLabBtn').onclick = openLab;
+  document.getElementById('closeLabBtn').onclick = () => { document.getElementById('labOverlay').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
+  document.getElementById('resetSaveBtn').onclick = () => {
+    if (!confirm('¿Borrar toda tu Biomasa, mejoras, skins y récord?')) return;
+    save = structuredClone(DEFAULT_SAVE); writeSave(); applyTheme(); renderLab();
+  };
   document.getElementById('menuBtn').onclick = () => { document.getElementById('endScreen').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
-  document.getElementById('muteBtn').onclick = () => { muted = !muted; document.getElementById('muteBtn').textContent = muted ? '🔇 Sin audio (M)' : '🔊 Audio (M)'; };
   document.getElementById('resumeBtn').onclick = togglePause;
   document.getElementById('pauseBtn').onclick = togglePause;
-  document.getElementById('quitBtn').onclick = () => {
-    paused = false; running = false; celebration.active = false;
-    document.getElementById('pauseOverlay').classList.add('hidden');
-    document.getElementById('menu').classList.remove('hidden');
-  };
+  document.getElementById('quitBtn').onclick = () => { paused = false; running = false; celebration.active = false; document.getElementById('pauseOverlay').classList.add('hidden'); document.getElementById('menu').classList.remove('hidden'); };
   document.getElementById('themeBtn').onclick = toggleTheme;
   document.getElementById('themeFooterBtn').onclick = toggleTheme;
-  document.getElementById('clearRecordBtn').onclick = () => {
-    record = null;
-    localStorage.removeItem('lh-record');
-    renderRecord();
-  };
-
-  const fullscreenBtn = document.getElementById('fullscreenBtn');
-  fullscreenBtn.onclick = () => {
+  document.getElementById('muteBtn').onclick = () => { muted = !muted; document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊'; };
+  document.getElementById('fullscreenBtn').onclick = () => {
     const el = document.documentElement;
     if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
-    else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+    else (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(el);
   };
-
-  const hunterBtns = {
-    none: document.getElementById('hunterNoneBtn'),
-    p1: document.getElementById('hunterP1Btn'),
-    p2: document.getElementById('hunterP2Btn')
+  document.getElementById('autoAtkBtn').onclick = e => {
+    autoAttack = !autoAttack;
+    e.target.textContent = autoAttack ? 'Auto-ataque: SÍ' : 'Auto-ataque: NO';
+    e.target.classList.toggle('auto-on', autoAttack);
   };
-  function setHunterMode(m) {
-    hunterMode = m;
-    Object.entries(hunterBtns).forEach(([k, b]) => b.classList.toggle('hunter-active', k === m));
-    applyHunterColors();
-    if (grid.length === ROWS && grid[0] && grid[0].length === COLS) draw();
-  }
-  hunterBtns.none.onclick = () => setHunterMode('none');
-  hunterBtns.p1.onclick = () => setHunterMode('p1');
-  hunterBtns.p2.onclick = () => setHunterMode('p2');
+  const hBtns = { none: document.getElementById('hunterNoneBtn'), p1: document.getElementById('hunterP1Btn'), p2: document.getElementById('hunterP2Btn') };
+  function setHunter(m) { hunterMode = m; Object.entries(hBtns).forEach(([k, b]) => b.classList.toggle('hunter-active', k === m)); applyHunterColors(); draw(); }
+  hBtns.none.onclick = () => setHunter('none'); hBtns.p1.onclick = () => setHunter('p1'); hBtns.p2.onclick = () => setHunter('p2');
 
-  document.addEventListener('gesturestart', e => e.preventDefault());
-  document.addEventListener('dblclick', e => e.preventDefault());
-
-  if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
-    document.getElementById('touchControls').classList.add('active');
-  }
-
-  applyTheme();
-  setHunterMode('none');
-  renderRecord();
-  resizeCanvas();
-  initGrid();
-  updateHUD();
-  draw();
-  requestAnimationFrame(loop);
+  applyTheme(); setHunter('none'); renderBioAndRecord(); resizeCanvas(); initGrid(); updateHUD(); draw(); requestAnimationFrame(loop);
 })();
 </script>
 </body>
