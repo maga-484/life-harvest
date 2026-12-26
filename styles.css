@@ -724,4 +724,24 @@ button:disabled {
     height: 60px;
     font-size: 24px;
   }
+  #labOverlay .panel,
+  .lab-panel,
+  #labOverlay > div {
+    max-height: 82dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding-bottom: 18px;
+  }
+
+  /* Barra de scroll sutil acorde al tema */
+  #labOverlay .panel::-webkit-scrollbar,
+  #labOverlay > div::-webkit-scrollbar {
+    width: 6px;
+  }
+  #labOverlay .panel::-webkit-scrollbar-thumb,
+  #labOverlay > div::-webkit-scrollbar-thumb {
+    background: rgba(0, 229, 255, 0.35);
+    border-radius: 999px;
+  }
 }

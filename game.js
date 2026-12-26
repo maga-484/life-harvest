@@ -167,6 +167,24 @@
     applyWrapClass();
   };
 
+  let padMode = localStorage.getItem("lh-pad-mode") || "dpad";
+  const padSelect = document.getElementById("padSelect");
+  const mobileControlsEl = document.getElementById("mobile-controls");
+  const dpadEl = document.querySelector(".dpad");
+
+  function applyPadMode() {
+    if (padSelect) padSelect.value = padMode;
+    if (dpadEl) dpadEl.style.display = padMode === "dpad" ? "grid" : "none";
+  }
+
+  if (padSelect) {
+    padSelect.onchange = () => {
+      padMode = padSelect.value;
+      localStorage.setItem("lh-pad-mode", padMode);
+      applyPadMode();
+    };
+  }
+  applyPadMode();
   let tutorial = {
     active: false,
     step: 0,
@@ -1660,16 +1678,6 @@
         if (grid[y][x] === 2) {
           scrapLife[y][x] -= dt;
           if (scrapLife[y][x] <= 0) grid[y][x] = 0;
-          if (
-            y >= 0 &&
-            y < ROWS &&
-            x >= 0 &&
-            x < COLS &&
-            grid[y] &&
-            grid[y][x] !== undefined
-          ) {
-            // Do something with the grid cell
-          }
         }
 
     [p1, p2].forEach((p) => {
@@ -1813,6 +1821,7 @@
         if (grid[y][x] === 1 || grid[y][x] === 3) alive++;
     document.getElementById("cellCount").textContent =
       `Vivas: ${alive} · 🪙${save.bio}${wrapEdges ? " · 🔁" : ""}`;
+
     // === Sincronizar botón táctil de bomba ===
     if (mobileBombCount && btnBombMobile) {
       mobileBombCount.textContent = p1.bombAmmo || 0;
@@ -2392,6 +2401,7 @@
       )
     )
       return;
+    if (padMode === "dpad") return;
     if (joyPointerId !== null) return;
     inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
     joyPointerId = e.pointerId;
@@ -2530,12 +2540,39 @@
 
   const btnBombMobile = document.getElementById("btn-bomb-mobile");
   const mobileBombCount = document.getElementById("mobile-bomb-count");
+  let lastBombTap = 0;
+
+  function detonateOwnBombs(ownerKey = "p1") {
+    let detonated = 0;
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      if (bombs[i].owner === ownerKey) {
+        explodeBomb(bombs[i], "manual");
+        bombs.splice(i, 1);
+        detonated++;
+      }
+    }
+    if (detonated > 0) {
+      addFloat(p1.x, p1.y - 1, `💥 x${detonated}`, cssVar("--scrap"));
+    }
+    return detonated > 0;
+  }
+
   if (btnBombMobile) {
     btnBombMobile.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
       inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
-      if (running && !paused) plantBomb(p1);
+      if (!running || paused) return;
+
+      const now = performance.now();
+      const isDoubleTap = now - lastBombTap < 300;
+      lastBombTap = now;
+
+      if (isDoubleTap) {
+        detonateOwnBombs("p1");
+      } else {
+        plantBomb(p1);
+      }
     });
   }
 
