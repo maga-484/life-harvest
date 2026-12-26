@@ -5,3 +5,4 @@ previos/
 *.xlsx
 *.py
 *.svg
+.gitignore

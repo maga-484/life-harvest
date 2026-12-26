@@ -30,7 +30,7 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.5.0";
+  const GAME_VERSION = "v7.5.1";
 
   let runId = "",
     inputUsed = "unknown";
@@ -2232,6 +2232,7 @@
     document.getElementById("firstVisitOverlay").classList.add("hidden");
     document.getElementById("labOverlay").classList.add("hidden");
     document.getElementById("endScreen").classList.add("hidden");
+    document.body.classList.add("playing");
     initGrid();
     running = true;
     beep(440, 0.1, "triangle", 0.08, 660);
@@ -2241,6 +2242,7 @@
   function endGame() {
     if (!running) return;
     running = false;
+    document.body.classList.remove("playing");
     if (tutorial.active) finishTutorial(true);
 
     const won = p1.score > p2.score;
@@ -2478,6 +2480,7 @@
   document.getElementById("quitBtn").onclick = () => {
     paused = false;
     running = false;
+    document.body.classList.remove("playing");
     celebration.active = false;
     document.body.classList.remove("phase-pressure", "phase-fever");
     document.getElementById("pauseOverlay").classList.add("hidden");

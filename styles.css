@@ -689,36 +689,67 @@ button:disabled {
   box-shadow: none;
 }
 
-/* Mostrar en celular / pantallas táctiles */
+/* Mostrar controles táctiles SOLO durante la partida en celular/táctil */
 @media (hover: none) and (pointer: coarse), (max-width: 900px) {
-  .mobile-controls {
+  body.playing .mobile-controls {
     display: flex;
   }
 }
 
-/* Modo HORIZONTAL en celular: flotantes en las esquinas para no aplastar el mapa */
-@media (orientation: landscape) and (max-height: 520px) {
+/* VERTICAL (portrait): franja fija abajo afuera del mapa */
+@media (max-width: 900px) and (orientation: portrait),
+  (pointer: coarse) and (orientation: portrait) {
+  #wrap {
+    height: calc(100dvh - 170px);
+    max-height: calc(100dvh - 170px);
+  }
   .mobile-controls {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 26px; /* justo arriba de la barra footer */
-    padding: 0 14px;
-    pointer-events: none; /* permite tocar el mapa en el medio */
+    bottom: 0;
+    height: 140px;
+    padding: 8px 16px calc(8px + var(--safe-bottom));
+    align-items: center;
+    justify-content: space-between;
+    background: var(--board-bg, #0d1117);
+    z-index: 20;
   }
+  .dpad {
+    position: static;
+    margin: 0;
+  }
+}
 
+/* HORIZONTAL (landscape) en celular: mapa completo y controles flotantes transparentes */
+@media (orientation: landscape) and (max-height: 520px) {
+  #wrap {
+    height: calc(100dvh - 60px);
+    max-height: calc(100dvh - 60px);
+  }
+  .mobile-controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    height: auto;
+    padding: 0 14px;
+    background: transparent;
+    pointer-events: none;
+    align-items: flex-end;
+    justify-content: space-between;
+    z-index: 20;
+  }
   .dpad,
   .mobile-bomb-btn {
     pointer-events: auto;
     opacity: 0.78;
   }
-
   .dpad {
     grid-template-columns: 36px 36px 36px;
     grid-template-rows: 36px 36px 36px;
     padding: 4px;
   }
-
   .mobile-bomb-btn {
     width: 60px;
     height: 60px;
@@ -733,8 +764,6 @@ button:disabled {
     overscroll-behavior: contain;
     padding-bottom: 18px;
   }
-
-  /* Barra de scroll sutil acorde al tema */
   #labOverlay .panel::-webkit-scrollbar,
   #labOverlay > div::-webkit-scrollbar {
     width: 6px;
