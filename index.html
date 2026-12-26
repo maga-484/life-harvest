@@ -42,52 +42,6 @@
             <div class="floating-knob" id="floatingKnob"></div>
           </div>
 
-          <div id="mobile-controls" class="mobile-controls">
-            <div class="dpad" aria-label="Dirección">
-              <button
-                type="button"
-                class="dpad-btn up"
-                data-dx="0"
-                data-dy="-1"
-              >
-                ▲
-              </button>
-              <button
-                type="button"
-                class="dpad-btn left"
-                data-dx="-1"
-                data-dy="0"
-              >
-                ◀
-              </button>
-              <button
-                type="button"
-                class="dpad-btn right"
-                data-dx="1"
-                data-dy="0"
-              >
-                ▶
-              </button>
-              <button
-                type="button"
-                class="dpad-btn down"
-                data-dx="0"
-                data-dy="1"
-              >
-                ▼
-              </button>
-            </div>
-
-            <button
-              id="btn-bomb-mobile"
-              class="mobile-bomb-btn"
-              type="button"
-              aria-label="Plantar bomba"
-            >
-              💣<span id="mobile-bomb-count">0</span>
-            </button>
-          </div>
-
           <div class="tutorial-hud" id="tutorialHud">
             <div class="tutorial-box">
               <div class="tut-step" id="tut1">
@@ -221,6 +175,60 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div
+        id="mobile-controls"
+        class="mobile-controls"
+        aria-label="Controles táctiles"
+      >
+        <div class="dpad" aria-label="Dirección">
+          <button
+            type="button"
+            class="dpad-btn up"
+            data-dx="0"
+            data-dy="-1"
+            aria-label="Arriba"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="dpad-btn left"
+            data-dx="-1"
+            data-dy="0"
+            aria-label="Izquierda"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            class="dpad-btn right"
+            data-dx="1"
+            data-dy="0"
+            aria-label="Derecha"
+          >
+            ▶
+          </button>
+          <button
+            type="button"
+            class="dpad-btn down"
+            data-dx="0"
+            data-dy="1"
+            aria-label="Abajo"
+          >
+            ▼
+          </button>
+        </div>
+
+        <button
+          id="btn-bomb-mobile"
+          class="mobile-bomb-btn"
+          type="button"
+          aria-label="Plantar bomba"
+        >
+          💣<span id="mobile-bomb-count">0</span>
+        </button>
       </div>
 
       <div class="footer-bar">

@@ -1813,6 +1813,14 @@
         if (grid[y][x] === 1 || grid[y][x] === 3) alive++;
     document.getElementById("cellCount").textContent =
       `Vivas: ${alive} · 🪙${save.bio}${wrapEdges ? " · 🔁" : ""}`;
+    // === Sincronizar botón táctil de bomba ===
+    if (mobileBombCount && btnBombMobile) {
+      mobileBombCount.textContent = p1.bombAmmo || 0;
+      btnBombMobile.classList.toggle(
+        "disabled",
+        (p1.bombAmmo || 0) <= 0 || (p1.bombCd || 0) > 0,
+      );
+    }
   }
 
   function draw() {
@@ -2503,19 +2511,33 @@
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      touchDir = { dx, dy }; // o tu variable de dirección actual del joystick
+      inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
+      joyDx = dx;
+      joyDy = dy;
     });
 
     const stop = (e) => {
       e.preventDefault();
-      if (touchDir && touchDir.dx === dx && touchDir.dy === dy) {
-        touchDir = { dx: 0, dy: 0 };
+      if (joyDx === dx && joyDy === dy) {
+        joyDx = 0;
+        joyDy = 0;
       }
     };
     btn.addEventListener("pointerup", stop);
     btn.addEventListener("pointercancel", stop);
     btn.addEventListener("pointerleave", stop);
   });
+
+  const btnBombMobile = document.getElementById("btn-bomb-mobile");
+  const mobileBombCount = document.getElementById("mobile-bomb-count");
+  if (btnBombMobile) {
+    btnBombMobile.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
+      if (running && !paused) plantBomb(p1);
+    });
+  }
 
   function setHunter(m) {
     hunterMode = m;
