@@ -7,7 +7,9 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <meta name="theme-color" content="#0d1117" />
-    <title>Life Harvest v7.4.5 — Arenas, Mapa Aleatorio, BFS + Sprint & Wrap</title>
+    <title>
+      Life Harvest v7.4.5 — Arenas, Mapa Aleatorio, BFS + Sprint & Wrap
+    </title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -38,6 +40,52 @@
           <canvas id="game"></canvas>
           <div class="floating-joy" id="floatingJoy">
             <div class="floating-knob" id="floatingKnob"></div>
+          </div>
+
+          <div id="mobile-controls" class="mobile-controls">
+            <div class="dpad" aria-label="Dirección">
+              <button
+                type="button"
+                class="dpad-btn up"
+                data-dx="0"
+                data-dy="-1"
+              >
+                ▲
+              </button>
+              <button
+                type="button"
+                class="dpad-btn left"
+                data-dx="-1"
+                data-dy="0"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                class="dpad-btn right"
+                data-dx="1"
+                data-dy="0"
+              >
+                ▶
+              </button>
+              <button
+                type="button"
+                class="dpad-btn down"
+                data-dx="0"
+                data-dy="1"
+              >
+                ▼
+              </button>
+            </div>
+
+            <button
+              id="btn-bomb-mobile"
+              class="mobile-bomb-btn"
+              type="button"
+              aria-label="Plantar bomba"
+            >
+              💣<span id="mobile-bomb-count">0</span>
+            </button>
           </div>
 
           <div class="tutorial-hud" id="tutorialHud">
@@ -106,11 +154,11 @@
             </p>
             <div class="controls-row">
               <select id="arenaSelect">
-                <option value="open">Arena: Abierta</option>
-                <option value="pillars" selected>Arena: 4 Pilares</option>
-                <option value="corridor">Arena: Pasillo Central</option>
-                <option value="fortress">Arena: Fortaleza</option>
-                <option value="random">Mapa: Aleatorio</option>
+                <option value="random" selected>Aleatorio</option>
+                <option value="open">Abierta</option>
+                <option value="pillars">4 Pilares</option>
+                <option value="corridor">Pasillo Central</option>
+                <option value="fortress">Fortaleza</option>
               </select>
               <select id="modeSelect">
                 <option value="bot-easy">Bot: Fácil (+8🪙)</option>

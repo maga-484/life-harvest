@@ -30,7 +30,7 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.4.6";
+  const GAME_VERSION = "v7.4.9";
 
   let runId = "",
     inputUsed = "unknown";
@@ -57,6 +57,7 @@
       (/Macintosh/.test(ua) && navigator.maxTouchPoints > 0);
     return isMobile ? "mobile" : "desktop";
   }
+
   function getOrientation() {
     return window.innerHeight > window.innerWidth ? "portrait" : "landscape";
   }
@@ -254,7 +255,7 @@
     flash = 0,
     muted = false,
     mode = "bot-med",
-    arena = "pillars",
+    arena = "random",
     hunterMode = "none";
   let currentPhase = 1,
     bannerText = "",
@@ -750,7 +751,7 @@
     } else if (arena === "random") {
       const map = generateOrigamiArena(COLS, ROWS, {
         seed: Math.floor(Math.random() * 999999),
-        density: 0.11,
+        density: 0.08,
         mode: "quad",
         wrap: true,
         safeSpawns: [
@@ -1659,6 +1660,16 @@
         if (grid[y][x] === 2) {
           scrapLife[y][x] -= dt;
           if (scrapLife[y][x] <= 0) grid[y][x] = 0;
+          if (
+            y >= 0 &&
+            y < ROWS &&
+            x >= 0 &&
+            x < COLS &&
+            grid[y] &&
+            grid[y][x] !== undefined
+          ) {
+            // Do something with the grid cell
+          }
         }
 
     [p1, p2].forEach((p) => {
@@ -2483,6 +2494,29 @@
     p1: document.getElementById("hunterP1Btn"),
     p2: document.getElementById("hunterP2Btn"),
   };
+
+  const dpadButtons = document.querySelectorAll(".dpad-btn");
+  dpadButtons.forEach((btn) => {
+    const dx = Number(btn.dataset.dx);
+    const dy = Number(btn.dataset.dy);
+
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      touchDir = { dx, dy }; // o tu variable de dirección actual del joystick
+    });
+
+    const stop = (e) => {
+      e.preventDefault();
+      if (touchDir && touchDir.dx === dx && touchDir.dy === dy) {
+        touchDir = { dx: 0, dy: 0 };
+      }
+    };
+    btn.addEventListener("pointerup", stop);
+    btn.addEventListener("pointercancel", stop);
+    btn.addEventListener("pointerleave", stop);
+  });
+
   function setHunter(m) {
     hunterMode = m;
     Object.entries(hBtns).forEach(([k, b]) =>
