@@ -21,10 +21,16 @@
     WALL_HIT_REWARD_EVERY = 3,
     WALL_HIT_BONUS = 5;
   const NIGHTMARE_INTERVAL = 0.055;
+  const BOMB_SCRAPS_PER_CHARGE = 4;
+  const BOMB_COOLDOWN = 3.0;
+  const BOMB_FUSE = 12.0;
+  const BOMB_RADIUS = 2;
+  const BOMB_STUN = 1.0;
+  const BOMB_DAMAGE = 2;
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.4.1";
+  const GAME_VERSION = "v7.4.6";
 
   let runId = "",
     inputUsed = "unknown";
@@ -258,6 +264,7 @@
     conwayGen = 0,
     gliderTimer = 0;
   let cherry = { x: -1, y: -1, cooldown: CHERRY_FIRST, active: false };
+  let bombs = []; // { x, y, owner: 'p1'|'p2', fuse }
   let celebration = { active: false, timer: 0, winner: null };
   let lastRewardInfo = null;
 
@@ -286,6 +293,8 @@
     sprintTimer: 0,
     wallHits: 0,
     wallBonusCount: 0,
+    bombAmmo: 0,
+    bombCd: 0,
   };
   const p2 = {
     x: 39,
@@ -312,6 +321,8 @@
     sprintTimer: 0,
     wallHits: 0,
     wallBonusCount: 0,
+    bombAmmo: 0,
+    bombCd: 0,
   };
   const keys = {};
 
@@ -559,6 +570,151 @@
     return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
   }
 
+  /**
+   * Generador pseudoaleatorio determinista (Mulberry32)
+   * Permite reproducir exactamente el mismo mapa usando la misma semilla (seed).
+   */
+  function createRNG(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * Valida la conectividad total usando BFS con soporte para border wrap (toroidal).
+   */
+  function ensureConnectivityBFS(grid, cols, rows, wrap = true) {
+    let start = null;
+    let totalOpen = 0;
+
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (grid[y][x] === 0) {
+          totalOpen++;
+          if (!start) start = { x, y };
+        }
+      }
+    }
+
+    if (!start) return false;
+
+    const visited = Array.from({ length: rows }, () => new Uint8Array(cols));
+    const queue = [start];
+    visited[start.y][start.x] = 1;
+    let reached = 0;
+
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ];
+
+    let head = 0;
+    while (head < queue.length) {
+      const { x, y } = queue[head++];
+      reached++;
+
+      for (const [dx, dy] of dirs) {
+        let nx = x + dx;
+        let ny = y + dy;
+
+        if (wrap) {
+          nx = (nx + cols) % cols;
+          ny = (ny + rows) % rows;
+        } else if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) {
+          continue;
+        }
+
+        if (grid[ny][nx] === 0 && !visited[ny][nx]) {
+          visited[ny][nx] = 1;
+          queue.push({ x: nx, y: ny });
+        }
+      }
+    }
+
+    return reached === totalOpen;
+  }
+
+  /**
+   * Genera un mapa simétrico aleatorio (estilo origami) por dobleces.
+   */
+  function generateOrigamiArena(cols, rows, options = {}) {
+    const {
+      seed = Math.floor(Math.random() * 999999),
+      density = 0.08,
+      mode = "quad",
+      wrap = true,
+      safeSpawns = [{ x: Math.floor(cols / 2), y: Math.floor(rows / 2), r: 3 }],
+      maxAttempts = 12,
+    } = options;
+
+    const halfW = Math.ceil(cols / 2);
+    const halfH = Math.ceil(rows / 2);
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const activeSeed = seed + attempt;
+      const rng = createRNG(activeSeed);
+      const g = Array.from({ length: rows }, () => new Uint8Array(cols));
+
+      for (let y = 0; y < halfH; y++) {
+        for (let x = 0; x < halfW; x++) {
+          const onCenterSeam = x === halfW - 1 || y === halfH - 1;
+          const p = onCenterSeam ? density * 0.4 : density;
+          let isWall = rng() < p ? 1 : 0;
+
+          if (mode === "octo" && x > y && y < halfW && x < halfH) {
+            isWall = g[x][y];
+          }
+
+          const mx = cols - 1 - x;
+          const my = rows - 1 - y;
+
+          g[y][x] = isWall;
+          g[y][mx] = isWall;
+          g[my][x] = isWall;
+          g[my][mx] = isWall;
+        }
+      }
+
+      for (const sp of safeSpawns) {
+        const r = sp.r ?? 1;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            const sx = wrap ? (sp.x + dx + cols) % cols : sp.x + dx;
+            const sy = wrap ? (sp.y + dy + rows) % rows : sp.y + dy;
+            if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
+              g[sy][sx] = 0;
+            }
+          }
+        }
+      }
+
+      if (ensureConnectivityBFS(g, cols, rows, wrap)) {
+        const walls = [];
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            if (g[y][x] === 1) walls.push({ x, y });
+          }
+        }
+
+        return { seed: activeSeed, mode, grid: g, walls };
+      }
+    }
+
+    return {
+      seed,
+      mode: "empty-fallback",
+      grid: Array.from({ length: rows }, () => new Uint8Array(cols)),
+      walls: [],
+    };
+  }
+
   function stampArenaWalls() {
     if (arena === "open") return;
     const fillRect = (x0, y0, w, h) => {
@@ -591,6 +747,37 @@
       fillRect(mx + 2, my + 3, 4, 2);
       fillRect(mx - 6, my - 3, 2, 6);
       fillRect(mx + 4, my - 3, 2, 6);
+    } else if (arena === "random") {
+      const map = generateOrigamiArena(COLS, ROWS, {
+        seed: Math.floor(Math.random() * 999999),
+        density: 0.11,
+        mode: "quad",
+        wrap: true,
+        safeSpawns: [
+          { x: mx, y: my, r: 4 },
+          { x: 2, y: 2, r: 1 },
+          { x: COLS - 3, y: ROWS - 3, r: 1 },
+        ],
+      });
+      for (const w of map.walls) {
+        grid[w.y][w.x] = 4;
+        scrapLife[w.y][w.x] = 0;
+      }
+      window.lastOrigamiSeed = map.seed;
+
+      // Suavizado: borra paredes aisladas (sin paredes vecinas)
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (grid[y][x] === 4) {
+            let neighbors = 0;
+            if (y > 0 && grid[y - 1][x] === 4) neighbors++;
+            if (y < ROWS - 1 && grid[y + 1][x] === 4) neighbors++;
+            if (x > 0 && grid[y][x - 1] === 4) neighbors++;
+            if (x < COLS - 1 && grid[y][x + 1] === 4) neighbors++;
+            if (neighbors === 0) grid[y][x] = 0;
+          }
+        }
+      }
     }
   }
 
@@ -940,6 +1127,11 @@
     const pts = p.combo * (currentPhase === 3 ? 2 : 1);
     p.score += pts;
     p.scraps++;
+    if (p.scraps % BOMB_SCRAPS_PER_CHARGE === 0) {
+      p.bombAmmo = (p.bombAmmo || 0) + 1;
+      addFloat(p.x, p.y - 1, "💣 +1", cssVar("--scrap"));
+      beep(880, 0.06, "square", 0.05, 1320);
+    }
     spawnParticles(x, y, cssVar("--scrap"), 8, 1.0);
     addFloat(
       x,
@@ -958,6 +1150,92 @@
         advanceTutorialTo(2);
     }
     return true;
+  }
+
+  function plantBomb(p) {
+    if ((p.bombAmmo || 0) <= 0) return false;
+    if ((p.bombCd || 0) > 0) return false;
+    if (grid[p.y][p.x] === 4) return false;
+    if (bombs.some((b) => b.x === p.x && b.y === p.y)) return false;
+
+    p.bombAmmo--;
+    p.bombCd = BOMB_COOLDOWN;
+    bombs.push({
+      x: p.x,
+      y: p.y,
+      owner: p === p1 ? "p1" : "p2",
+      fuse: BOMB_FUSE,
+    });
+    spawnParticles(p.x, p.y, cssVar("--scrap"), 8, 1.0);
+    addRing(p.x, p.y, cssVar("--scrap"), 1.6);
+    addFloat(p.x, p.y - 1, "💣 MINA", cssVar("--scrap"));
+    beep(440, 0.06, "square", 0.06, 220);
+    return true;
+  }
+
+  function explodeBomb(bomb, trigger) {
+    const owner = bomb.owner === "p1" ? p1 : p2;
+    const other = owner === p1 ? p2 : p1;
+
+    for (let dy = -BOMB_RADIUS; dy <= BOMB_RADIUS; dy++) {
+      for (let dx = -BOMB_RADIUS; dx <= BOMB_RADIUS; dx++) {
+        if (dx * dx + dy * dy > BOMB_RADIUS * BOMB_RADIUS) continue;
+        let nx = bomb.x + dx,
+          ny = bomb.y + dy;
+        if (wrapEdges) {
+          nx = (nx + COLS) % COLS;
+          ny = (ny + ROWS) % ROWS;
+        } else if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+        const tile = grid[ny][nx];
+        if (tile === 1 || tile === 3) {
+          grid[ny][nx] = 2;
+          scrapLife[ny][nx] = 7.5;
+          owner.kills++;
+          spawnParticles(
+            nx,
+            ny,
+            tile === 3 ? cssVar("--hostile") : cssVar("--cell"),
+            5,
+            1.1,
+          );
+        } else if (tile === 4) {
+          grid[ny][nx] = 2;
+          scrapLife[ny][nx] = 7.5;
+          owner.score += 1;
+          owner.kills++;
+          spawnParticles(nx, ny, cssVar("--wall"), 8, 1.4);
+          addFloat(nx, ny, "¡ESTRUCTURA!", cssVar("--wall"));
+        }
+      }
+    }
+
+    const d = gridDist(other.x, other.y, bomb.x, bomb.y);
+    if (d <= BOMB_RADIUS) {
+      other.score = Math.max(0, other.score - BOMB_DAMAGE);
+      other.stun = Math.max(other.stun, BOMB_STUN);
+      other.combo = 0;
+      other.comboCount = 0;
+      other.comboTimer = 0;
+      addFloat(other.x, other.y, `-${BOMB_DAMAGE}`, cssVar("--hostile"));
+      spawnParticles(other.x, other.y, cssVar("--hostile"), 14, 1.4);
+    }
+
+    const dOwn = gridDist(owner.x, owner.y, bomb.x, bomb.y);
+    if (dOwn <= BOMB_RADIUS) {
+      owner.stun = Math.max(owner.stun, BOMB_STUN * 0.7);
+      owner.combo = 0;
+      owner.comboCount = 0;
+      owner.comboTimer = 0;
+      addFloat(owner.x, owner.y, "AUTODAÑO", cssVar("--hostile"));
+    }
+
+    shake = Math.max(shake, 14);
+    flash = Math.max(flash, 0.8);
+    addRing(bomb.x, bomb.y, cssVar("--scrap"), 2.6);
+    addRing(bomb.x, bomb.y, "#ffffff", 1.8);
+    beep(140, 0.18, "sawtooth", 0.12, 50);
+    beep(520, 0.1, "square", 0.06, 120);
+    vibrate([40, 20, 40]);
   }
 
   function isHunter(p) {
@@ -1194,9 +1472,8 @@
           ? 0.095
           : mode === "bot-hard"
             ? 0.065
-            : NIGHTMARE_INTERVAL; // bot-nightmare
+            : NIGHTMARE_INTERVAL;
 
-    // Escalado del bot según las mejoras de J1
     if (mode === "bot-med" && p1UpgTotal >= 5) interval *= 0.85;
     if (mode === "bot-med" && p1UpgTotal >= 8) interval *= 0.85;
     if (mode === "bot-hard" && p1UpgTotal >= 4) interval *= 0.8;
@@ -1217,6 +1494,26 @@
       target = { x: cherry.x, y: cherry.y, t: "cherry" };
     } else if (p2.cannibalTimer > 0) {
       target = { x: p1.x, y: p1.y, t: "hunt" };
+    }
+    if ((p2.bombAmmo || 0) > 0 && (p2.bombCd || 0) <= 0) {
+      let hayCel = false;
+      for (let dy = -1; dy <= 1 && !hayCel; dy++) {
+        for (let dx = -1; dx <= 1 && !hayCel; dx++) {
+          const nx = p2.x + dx,
+            ny = p2.y + dy;
+          if (
+            nx >= 0 &&
+            nx < COLS &&
+            ny >= 0 &&
+            ny < ROWS &&
+            (grid[ny][nx] === 1 || grid[ny][nx] === 3)
+          )
+            hayCel = true;
+        }
+      }
+      const nightmareHunt =
+        mode === "bot-nightmare" && gridDist(p2.x, p2.y, p1.x, p1.y) <= 3;
+      if (hayCel || nightmareHunt) plantBomb(p2);
     }
     if (!target) {
       let bestCost = Infinity;
@@ -1378,8 +1675,27 @@
       if (p.cannibalTimer > 0)
         p.cannibalTimer = Math.max(0, p.cannibalTimer - dt);
       if (p.sprintTimer > 0) p.sprintTimer = Math.max(0, p.sprintTimer - dt);
+      if (p.bombCd > 0) p.bombCd -= dt;
       updateBouncePhysics(p, dt);
     });
+
+    // === minas (una sola vez por frame) ===
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const b = bombs[i];
+      b.fuse -= dt;
+      const p1On = p1.x === b.x && p1.y === b.y;
+      const p2On = p2.x === b.x && p2.y === b.y;
+
+      const armedForOwner = b.fuse < BOMB_FUSE - 1.5;
+      const triggerByP1 = p1On && (b.owner !== "p1" || armedForOwner);
+      const triggerByP2 = p2On && (b.owner !== "p2" || armedForOwner);
+      const trigger = triggerByP1 || triggerByP2;
+
+      if (b.fuse <= 0 || trigger) {
+        explodeBomb(b, triggerByP1 && b.owner === "p1" ? "self" : "other");
+        bombs.splice(i, 1);
+      }
+    }
 
     if (autoAttack && p1.atkCd <= 0 && p1.stun <= 0 && hasTargetInRadius(p1, 1))
       attack(p1);
@@ -1458,11 +1774,13 @@
           ? `${p1.comboCount}/3 `
           : "") +
       (p1.sprintTimer > 0 ? `⚡${p1.sprintTimer.toFixed(0)}s ` : "") +
-      (p1.cannibalTimer > 0 ? `🍒${p1.cannibalTimer.toFixed(0)}s` : "");
+      (p1.cannibalTimer > 0 ? `🍒${p1.cannibalTimer.toFixed(0)}s ` : "") +
+      ((p1.bombAmmo || 0) > 0 ? `💣${p1.bombAmmo}` : "");
     document.getElementById("c2").textContent =
       (p2.combo > 1 ? `x${p2.combo} ` : "") +
       (p2.sprintTimer > 0 ? `⚡${p2.sprintTimer.toFixed(0)}s ` : "") +
-      (p2.cannibalTimer > 0 ? `🍒${p2.cannibalTimer.toFixed(0)}s` : "");
+      (p2.cannibalTimer > 0 ? `🍒${p2.cannibalTimer.toFixed(0)}s ` : "") +
+      ((p2.bombAmmo || 0) > 0 ? `💣${p2.bombAmmo}` : "");
     document.getElementById("timer").textContent = Math.ceil(timeLeft);
     document.getElementById("phaseTag").textContent =
       currentPhase === 1
@@ -1588,6 +1906,33 @@
           ctx.restore();
         }
       }
+    }
+
+    // === Dibujar minas / bombitas (siempre visibles) ===
+    for (const b of bombs) {
+      const bx = b.x * CELL + CELL / 2;
+      const by = b.y * CELL + CELL / 2;
+      const ownerColor = b.owner === "p1" ? p1.color : p2.color;
+      const blinkRate = b.fuse < 3 ? 110 : 320;
+      const blink = Math.floor(now / blinkRate) % 2 === 0;
+
+      ctx.save();
+      ctx.strokeStyle = ownerColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = blink ? 0.95 : 0.4;
+      ctx.beginPath();
+      ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = b.fuse < 3 && blink ? cssVar("--hostile") : "#1f2937";
+      ctx.beginPath();
+      ctx.arc(bx, by, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = cssVar("--scrap");
+      ctx.fillRect(bx - 1, by - 9, 2, 3);
+      ctx.restore();
     }
 
     [p1, p2].forEach((p) => {
@@ -1779,6 +2124,11 @@
     roundStats.stunHits = 0;
     roundStats.cherriesJ1 = 0;
     roundStats.cherriesBot = 0;
+    bombs = [];
+    p1.bombAmmo = 0;
+    p1.bombCd = 0;
+    p2.bombAmmo = 0;
+    p2.bombCd = 0;
     resizeCanvas();
     mode = document.getElementById("modeSelect").value;
     arena = document.getElementById("arenaSelect").value;
@@ -1918,6 +2268,10 @@
       cherries_bot: roundStats.cherriesBot,
       bot_scraps: p2.scraps,
       bot_kills: p2.kills,
+      bombsJ1: p1.bombAmmo || 0,
+      bombsBot: p2.bombAmmo || 0,
+      bombs_j1: roundStats.bombsJ1,
+      bombs_bot: roundStats.bombsBot,
     });
 
     if (p1.score !== p2.score) {
@@ -1994,6 +2348,10 @@
     if (e.code === "Space") {
       e.preventDefault();
       if (running && !paused) attack(p1);
+    }
+    if (e.code === "KeyB") {
+      e.preventDefault();
+      if (running && !paused) plantBomb(p1);
     }
     if (e.code === "KeyP" || e.code === "Escape") togglePause();
     if (e.code === "KeyT") toggleTheme();
