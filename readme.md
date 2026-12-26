@@ -1,4 +1,4 @@
-# 🦠 Life Harvest v7.4.5
+# 🦠 Life Harvest v7.5.1
 
 **Life Harvest** es un juego de acción rápida en navegador construido sobre las reglas del **Juego de la Vida de Conway**. En rondas de **60 segundos**, enfrentás a una IA adaptativa para cosechar células vivas, encadenar combos de restos, plantar **minas (bombitas)**, desatar el **Modo Caníbal** e invertir tu **Biomasa** en mejoras permanentes y skins.
 
@@ -14,7 +14,9 @@
   - `P` / `Esc`: Pausar
   - `T`: Cambiar tema (Oscuro / Claro)
   - `M`: Silenciar / Activar audio
-- **Móvil:** Arrastrá en **cualquier parte de la pantalla** para usar el joystick flotante (con auto-ataque activado por defecto). La grilla se adapta automáticamente a modo vertical (`30×48`) y horizontal (`48×30`).
+- **Móvil:** Elegí desde el menú entre **Pad redondo (D-Pad)** o **Joystick flotante** (con auto-ataque activado por defecto).
+  - **Botón táctil de bomba:** Un toque planta una mina; **doble toque rápido** (`< 300ms`) detona al instante tus minas activas.
+  - Los controles táctiles se muestran **únicamente durante la partida** y se adaptan a cada orientación: en **vertical** (`30×48`) quedan en una franja fija debajo del mapa; en **horizontal** (`48×30`) flotan semitransparentes en las esquinas para no aplastar el tablero.
 
 ---
 
@@ -42,7 +44,7 @@
   - **6 restos** → `x3`
   - **10 restos** → `x4`
   - Ventana base de `1.5s` (ampliable en el Laboratorio).
-- **💣 Minas / Bombitas:** Cada **4 restos** recogidos ganás **1 carga**. Se plantan con **`B`** (`cooldown` de `3s`, mecha de `12s` y `1.5s` de gracia antes de armarse para el dueño). Al explotar en radio `2`:
+- **💣 Minas / Bombitas:** Cada **4 restos** recogidos ganás **1 carga**. Se plantan con **`B`** o el botón táctil (`cooldown` de `3s`, mecha de `12s` y `1.5s` de gracia antes de armarse para el dueño). En móvil, un **doble toque** en el botón de bomba detona manualmente tus minas activas. Al explotar en radio `2`:
   - Convierte células verdes, rojas y **paredes** en restos amarillos.
   - Resta `2 pts` y aturde `1.0s` al rival si queda dentro del radio (también aturde levemente al dueño por autodaño, sin restarle puntos).
 - **🍒 Cereza y Modo Caníbal:** Cada tanto aparece una cereza pulsante. Agarrarla te otorga un aura especial (`8s` base), amplía tu ataque a `5×5` y te permite **morder al rival** (`cooldown 1.0s`) para robarle `3 pts` y aturdirlo (`1.2s`).
@@ -60,8 +62,9 @@ Todo el progreso se guarda localmente en tu navegador (`localStorage` bajo la cl
 Al finalizar cada ronda ganás Biomasa según tu desempeño:
 
 - **Base:** `floor(restos / 3) + floor(score / 15)`
-- **Bono de victoria:** Fácil `+8🪙` · Normal `+15🪙` · Difícil `+30🪙`
+- **Bono de victoria:** Fácil `+8🪙` · Normal `+15🪙` · Difícil `+30🪙` · Pesadilla `+45🪙`
 - **Bono de nuevo récord:** `+15🪙`
+- **Multiplicador Pesadilla:** `×1.5` sobre el total de la ronda.
 
 ### Mejoras Permanentes (3 pilares)
 
@@ -79,7 +82,7 @@ Al finalizar cada ronda ganás Biomasa según tu desempeño:
 
 ---
 
-## 📊 Balance y Simulación (v7.4.5)
+## 📊 Balance y Simulación
 
 Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, `1.250` en total, `bot-med`, `wrap=True`):
 
@@ -91,7 +94,21 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
 | **Pasillo Central** | 50,4% | 293,6 | 291,3 | 7,82 / 7,81 | 0,32 |
 | **Mapa: Aleatorio** | 51,2% | 275,9 | 273,5 | 7,32 / 7,30 | 0,28 |
 
-- **Bots competitivos:** Intervalos base de `0.20s` (Fácil), `0.095s` (Normal) y `0.065s` (Difícil) con navegación **BFS** toroidal, detección de atascos con ráfaga y plantado táctico de minas.
+- **Bots competitivos:** Intervalos base de `0.20s` (Fácil), `0.095s` (Normal), `0.065s` (Difícil) y `0.055s` (**Pesadilla**, con plantado agresivo de minas) usando navegación **BFS** toroidal, detección de atascos con ráfaga y plantado táctico.
 - **Escalado dinámico:** En **Normal** y **Difícil**, el bot acelera automáticamente a medida que J1 acumula mejoras en el Laboratorio.
 
 ---
+
+## 📝 Historial de versiones
+
+- **v7.5.1**
+  - Selector de control móvil: **Pad redondo (D-Pad)** o **Joystick flotante** (`lh-pad-mode`).
+  - Detonación manual de minas en móvil mediante **doble toque** en el botón de bomba (`< 300ms`).
+  - Controles táctiles ocultos fuera de la partida (`body.playing`) en menú, Laboratorio y pantalla final.
+  - Arreglo de orientación vertical/horizontal en `styles.css`: D-Pad en franja inferior fija en `portrait` y controles flotantes transparentes en `landscape` para evitar que el mapa se recorte.
+  - Soporte para dificultad **Pesadilla** (`bot-nightmare`, intervalo `0.055s`, bono `+45🪙` y multiplicador `×1.5`).
+  - Corrección de error de sintaxis por bloque `draw()` / `btnBombMobile` duplicado en `game.js`.
+- **v7.4.5**
+  - Calibración de balance por arena (`250` partidas simuladas por mapa).
+  - Mapa procedural **Aleatorio** con simetría origami, validación BFS y suavizado de paredes aisladas.
+  - Sistema de **minas / bombitas** con carga cada 4 restos, mecha de 12s y gracia de 1.5s para el dueño.
