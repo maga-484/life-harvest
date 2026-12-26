@@ -30,7 +30,7 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.4.9";
+  const GAME_VERSION = "v7.5.0";
 
   let runId = "",
     inputUsed = "unknown";
