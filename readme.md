@@ -1,4 +1,4 @@
-# 🦠 Life Harvest v7.5.1
+# 🦠 Life Harvest v7.5.3
 
 **Life Harvest** es un juego de acción rápida en navegador construido sobre las reglas del **Juego de la Vida de Conway**. En rondas de **60 segundos**, enfrentás a una IA adaptativa para cosechar células vivas, encadenar combos de restos, plantar **minas (bombitas)**, desatar el **Modo Caníbal** e invertir tu **Biomasa** en mejoras permanentes y skins.
 
@@ -7,6 +7,12 @@
 ---
 
 ## 🎮 Cómo jugar
+
+## Jugar
+
+Podés jugar directamente desde el navegador, sin instalación:
+
+https://maga-484.github.io/life-harvest/
 
 - **Escritorio:** Movete con `WASD` o las **Flechas**.
   - `Espacio`: Atacar (opcional si tenés activado el auto-ataque)
@@ -68,16 +74,16 @@ Al finalizar cada ronda ganás Biomasa según tu desempeño:
 
 ### Mejoras Permanentes (3 pilares)
 
-| Mejora | Niveles | Efecto | Costos (🪙) |
-| :--- | :---: | :--- | :--- |
+| Mejora                       | Niveles | Efecto                                                                              | Costos (🪙)      |
+| :--------------------------- | :-----: | :---------------------------------------------------------------------------------- | :--------------- |
 | **🌀 Núcleo de Recolección** | `0 → 3` | Fusiona imán + combo: `+radio` de atracción y `+0.4s` de ventana de combo por nivel | `70 / 150 / 280` |
-| **🛡 Escudo Anti-Roja** | `0 → 2` | Bloquea 1 choque con célula hostil por nivel sin aturdirte | `80 / 200` |
-| **🍒 Eco de Cereza** | `0 → 3` | Extiende el Modo Caníbal (`+2s` por nivel) | `70 / 150 / 300` |
+| **🛡 Escudo Anti-Roja**      | `0 → 2` | Bloquea 1 choque con célula hostil por nivel sin aturdirte                          | `80 / 200`       |
+| **🍒 Eco de Cereza**         | `0 → 3` | Extiende el Modo Caníbal (`+2s` por nivel)                                          | `70 / 150 / 300` |
 
 ### Skins Desbloqueables
 
 - **Cyberpunk (`120🪙`):** Aura y contorno magenta/cian brillante.
-- **GameBoy (`250🪙`):** Paleta retro monocromática verde en todo el tablero.
+- **LCD Verde (`250🪙`):** Paleta retro monocromática verde en todo el tablero.
 - **Corona Dorada (`400🪙`):** Corona animada sobre J1 y mayor celebración de confeti.
 
 ---
@@ -86,13 +92,13 @@ Al finalizar cada ronda ganás Biomasa según tu desempeño:
 
 Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, `1.250` en total, `bot-med`, `wrap=True`):
 
-| Arena | Win J1% | Avg J1 | Avg Bot | Bombas J1 / Bot | Sprints Bot |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| **Abierta** | 49,6% | 325,2 | 324,9 | 8,26 / 8,23 | 0,34 |
-| **4 Pilares** | 54,4% | 311,5 | 297,1 | 8,16 / 7,95 | 0,35 |
-| **Fortaleza** | 52,0% | 301,5 | 287,0 | 7,75 / 7,71 | 0,30 |
-| **Pasillo Central** | 50,4% | 293,6 | 291,3 | 7,82 / 7,81 | 0,32 |
-| **Mapa: Aleatorio** | 51,2% | 275,9 | 273,5 | 7,32 / 7,30 | 0,28 |
+| Arena               | Win J1% | Avg J1 | Avg Bot | Bombas J1 / Bot | Sprints Bot |
+| :------------------ | ------: | -----: | ------: | --------------: | ----------: |
+| **Abierta**         |   49,6% |  325,2 |   324,9 |     8,26 / 8,23 |        0,34 |
+| **4 Pilares**       |   54,4% |  311,5 |   297,1 |     8,16 / 7,95 |        0,35 |
+| **Fortaleza**       |   52,0% |  301,5 |   287,0 |     7,75 / 7,71 |        0,30 |
+| **Pasillo Central** |   50,4% |  293,6 |   291,3 |     7,82 / 7,81 |        0,32 |
+| **Mapa: Aleatorio** |   51,2% |  275,9 |   273,5 |     7,32 / 7,30 |        0,28 |
 
 - **Bots competitivos:** Intervalos base de `0.20s` (Fácil), `0.095s` (Normal), `0.065s` (Difícil) y `0.055s` (**Pesadilla**, con plantado agresivo de minas) usando navegación **BFS** toroidal, detección de atascos con ráfaga y plantado táctico.
 - **Escalado dinámico:** En **Normal** y **Difícil**, el bot acelera automáticamente a medida que J1 acumula mejoras en el Laboratorio.
@@ -106,9 +112,11 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
   - Detonación manual de minas en móvil mediante **doble toque** en el botón de bomba (`< 300ms`).
   - Controles táctiles ocultos fuera de la partida (`body.playing`) en menú, Laboratorio y pantalla final.
   - Arreglo de orientación vertical/horizontal en `styles.css`: D-Pad en franja inferior fija en `portrait` y controles flotantes transparentes en `landscape` para evitar que el mapa se recorte.
-  - Soporte para dificultad **Pesadilla** (`bot-nightmare`, intervalo `0.055s`, bono `+45🪙` y multiplicador `×1.5`).
   - Corrección de error de sintaxis por bloque `draw()` / `btnBombMobile` duplicado en `game.js`.
 - **v7.4.5**
   - Calibración de balance por arena (`250` partidas simuladas por mapa).
   - Mapa procedural **Aleatorio** con simetría origami, validación BFS y suavizado de paredes aisladas.
   - Sistema de **minas / bombitas** con carga cada 4 restos, mecha de 12s y gracia de 1.5s para el dueño.
+- **v7.5.3**
+  - Versión unificada desde `GAME_VERSION` para el título, el menú y la telemetría.
+  - Skin **LCD Verde**, anteriormente llamada GameBoy, conservando compatibilidad con guardados existentes.
