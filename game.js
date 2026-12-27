@@ -30,7 +30,7 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.5.3";
+  const GAME_VERSION = "v7.5.4";
   document.title = `Life Harvest ${GAME_VERSION} — Arenas, Mapa Aleatorio, BFS + Sprint, Minas & Wrap`;
 
   document.querySelectorAll("[data-game-version]").forEach((element) => {
@@ -2454,6 +2454,23 @@
       muted = !muted;
       document.getElementById("muteBtn").textContent = muted ? "🔇" : "🔊";
     }
+    // Evita que las flechas desplacen la página contenedora.
+    const blockedScrollKeys = new Set([
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "Space",
+    ]);
+
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (!blockedScrollKeys.has(event.code)) return;
+        event.preventDefault();
+      },
+      { capture: true, passive: false },
+    );
   });
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;

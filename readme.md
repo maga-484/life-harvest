@@ -120,3 +120,7 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
 - **v7.5.3**
   - Versión unificada desde `GAME_VERSION` para el título, el menú y la telemetría.
   - Skin **LCD Verde**, anteriormente llamada GameBoy, conservando compatibilidad con guardados existentes.
+- **v7.5.34**
+- Corrección del desplazamiento de la página al usar flechas o Espacio
+  dentro del iframe de itch.io (`preventDefault` en fase de captura y
+  `overscroll-behavior: none`).
