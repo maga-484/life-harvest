@@ -30,7 +30,12 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.5.1";
+  const GAME_VERSION = "v7.5.3";
+  document.title = `Life Harvest ${GAME_VERSION} — Arenas, Mapa Aleatorio, BFS + Sprint, Minas & Wrap`;
+
+  document.querySelectorAll("[data-game-version]").forEach((element) => {
+    element.textContent = GAME_VERSION;
+  });
 
   let runId = "",
     inputUsed = "unknown";
@@ -148,7 +153,7 @@
     },
     {
       id: "gameboy",
-      name: "GameBoy",
+      name: "LCD Verde",
       desc: "Paleta retro monocromática verde en el mapa.",
       cost: 250,
     },
@@ -2329,7 +2334,7 @@
     enviarMetricas({
       mode,
       arena,
-      arena_seed: arena === "random" ? window.lastOrigamiSeed ?? "" : "",
+      arena_seed: arena === "random" ? (window.lastOrigamiSeed ?? "") : "",
       wrap: wrapEdges,
       j1_score: p1.score,
       bot_score: p2.score,
