@@ -1,9 +1,0 @@
-# Pruebas, simulaciones y métricas locales
-previos/
-*.csv
-*.xls
-*.xlsx
-*.py
-*.svg
-.gitignore
-0/
