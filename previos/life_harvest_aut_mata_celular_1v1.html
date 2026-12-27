@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Harvest — Conway 1v1</title>
+  <style>
+    /* Reset y tema oscuro retro-neón (#0d1117) */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --p1: #00e5ff;
+      --p1-glow: rgba(0, 229, 255, 0.35);
+      --p2: #ff6b35;
+      --p2-glow: rgba(255, 107, 53, 0.35);
+      --cell: #39d353;
+      --scrap: #f7c948;
+      --font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 12px;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* HUD Superior */
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .player-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .player-card.p2 {
+      justify-content: flex-end;
+      text-align: right;
+    }
+
+    .badge {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .badge.p1 {
+      background: var(--p1);
+      box-shadow: 0 0 10px var(--p1);
+    }
+
+    .badge.p2 {
+      background: var(--p2);
+      box-shadow: 0 0 10px var(--p2);
+    }
+
+    .player-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .player-score {
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .player-score.p1 { color: var(--p1); }
+    .player-score.p2 { color: var(--p2); }
+
+    .center-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-width: 120px;
+    }
+
+    .timer {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+
+    .timer.urgent {
+      color: #ff4d6d;
+      text-shadow: 0 0 12px rgba(255, 77, 109, 0.7);
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .alive-count {
+      font-size: 0.7rem;
+      color: var(--cell);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .alive-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cell);
+      box-shadow: 0 0 6px var(--cell);
+    }
+
+    /* Contenedor del Canvas */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #090c10;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Overlays (Inicio / Pausa / Fin) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(13, 17, 23, 0.88);
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .title {
+      font-size: clamp(1.6rem, 4vw, 2.5rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, var(--p1), var(--cell), var(--p2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.45;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--text);
+      background: rgba(22, 27, 34, 0.9);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .mode-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: var(--font);
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--text);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #00b8d4, #00e5ff);
+      color: #06131a;
+      border-color: transparent;
+      font-size: 0.95rem;
+      padding: 11px 24px;
+      box-shadow: 0 0 18px var(--p1-glow);
+    }
+
+    .btn.primary:hover {
+      box-shadow: 0 0 26px rgba(0, 229, 255, 0.6);
+    }
+
+    .btn.active {
+      border-color: var(--p1);
+      color: var(--p1);
+      background: rgba(0, 229, 255, 0.1);
+    }
+
+    .btn.active.p2 {
+      border-color: var(--p2);
+      color: var(--p2);
+      background: rgba(255, 107, 53, 0.12);
+    }
+
+    /* Barra inferior de controles rápidos */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .key {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: #0d1117;
+      color: var(--text);
+      font-size: 0.7rem;
+    }
+
+    /* Estadísticas de fin de partida */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(150px, 210px));
+      gap: 12px;
+      margin: 4px 0;
+    }
+
+    .stat-box {
+      background: rgba(22, 27, 34, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .stat-box.p1 { border-color: rgba(0, 229, 255, 0.5); }
+    .stat-box.p2 { border-color: rgba(255, 107, 53, 0.5); }
+
+    .stat-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .stat-line strong {
+      color: var(--text);
+    }
+
+    @media (max-width: 640px) {
+      .hud {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .center-hud {
+        grid-column: 1 / -1;
+        order: -1;
+      }
+      .stats-grid {
+        grid-template-columns: 1fr;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- HUD Superior -->
+    <header class="hud">
+      <div class="player-card p1">
+        <div class="badge p1"></div>
+        <div>
+          <div class="player-label">Jugador 1 (Tú)</div>
+          <div class="player-score p1" id="scoreP1">0</div>
+        </div>
+      </div>
+
+      <div class="center-hud">
+        <div class="timer" id="timerDisplay">60</div>
+        <div class="alive-count">
+          <span class="alive-dot"></span>
+          <span id="aliveDisplay">0 células</span>
+        </div>
+      </div>
+
+      <div class="player-card p2">
+        <div>
+          <div class="player-label" id="p2Label">Bot IA</div>
+          <div class="player-score p2" id="scoreP2">0</div>
+        </div>
+        <div class="badge p2"></div>
+      </div>
+    </header>
+
+    <!-- Arena Canvas -->
+    <div class="stage-wrap">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Pantalla de Inicio -->
+      <div class="overlay" id="startOverlay">
+        <div class="title">Life Harvest</div>
+        <p class="subtitle">
+          Arena de acción y farmeo sobre el <strong>Juego de la Vida de Conway</strong>.
+          Elimina células vivas y recoge sus restos antes de que se desvanezcan o se los lleve tu rival.
+        </p>
+
+        <div class="legend">
+          <span><i class="swatch" style="background: var(--cell);"></i> Célula viva (Conway)</span>
+          <span><i class="swatch" style="background: var(--scrap); border-radius: 50%;"></i> Resto farmeable (+1)</span>
+          <span><i class="swatch" style="background: var(--p1);"></i> J1: WASD/Flechas + Espacio</span>
+          <span><i class="swatch" style="background: var(--p2);"></i> J2: Bot IA o IJKL + Enter</span>
+        </div>
+
+        <div class="mode-row">
+          <button class="btn active" id="modeBotBtn">vs Bot IA</button>
+          <button class="btn" id="mode2PBtn">2 Jugadores Local</button>
+        </div>
+
+        <div class="mode-row" id="diffRow">
+          <button class="btn" data-diff="easy">Fácil</button>
+          <button class="btn active p2" data-diff="normal">Normal</button>
+          <button class="btn" data-diff="hard">Difícil</button>
+        </div>
+
+        <button class="btn primary" id="startBtn">Iniciar Ronda (60s)</button>
+      </div>
+
+      <!-- Pantalla de Pausa -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="title" style="font-size: 1.9rem;">Pausa</div>
+        <p class="subtitle">La simulación de Conway y el temporizador están detenidos.</p>
+        <div class="mode-row">
+          <button class="btn primary" id="resumeBtn">Reanudar</button>
+          <button class="btn" id="restartFromPauseBtn">Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- Pantalla de Fin de Partida -->
+      <div class="overlay hidden" id="endOverlay">
+        <div class="title" id="winnerTitle" style="font-size: 2rem;">Fin de Ronda</div>
+        <p class="subtitle" id="winnerSubtitle"></p>
+        <div class="stats-grid">
+          <div class="stat-box p1">
+            <div class="stat-title" style="color: var(--p1);">Jugador 1</div>
+            <div class="stat-line"><span>Restos recogidos</span><strong id="statP1Scrap">0</strong></div>
+            <div class="stat-line"><span>Células eliminadas</span><strong id="statP1Kills">0</strong></div>
+          </div>
+          <div class="stat-box p2">
+            <div class="stat-title" style="color: var(--p2);" id="statP2Title">Bot IA</div>
+            <div class="stat-line"><span>Restos recogidos</span><strong id="statP2Scrap">0</strong></div>
+            <div class="stat-line"><span>Células eliminadas</span><strong id="statP2Kills">0</strong></div>
+          </div>
+        </div>
+        <div class="mode-row">
+          <button class="btn primary" id="playAgainBtn">Jugar Otra Ronda</button>
+          <button class="btn" id="backMenuBtn">Menú Principal</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra de controles rápidos -->
+    <footer class="toolbar">
+      <div class="toolbar-group">
+        <button class="btn" id="btnTogglePause" disabled>Pausar</button>
+        <button class="btn" id="btnReset">Reiniciar</button>
+        <button class="btn" id="btnToolbarMode">Modo: vs Bot IA</button>
+      </div>
+      <div class="hint">
+        J1: <span class="key">WASD</span> / <span class="key">↑↓←→</span> + <span class="key">Espacio</span> (golpe 3×3)
+        &nbsp;|&nbsp;
+        J2 (2P): <span class="key">IJKL</span> + <span class="key">Enter</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // --- Configuración principal del autómata y del juego ---
+      const COLS = 48;
+      const ROWS = 30;
+      const EMPTY = 0;
+      const ALIVE = 1;
+      const SCRAP = 2;
+
+      const ROUND_DURATION = 60;       // segundos
+      const CONWAY_INTERVAL = 380;     // ms entre generaciones de Conway
+      const SCRAP_LIFETIME = 6500;     // ms que dura un resto antes de decaer
+      const MIN_ALIVE_POP = 38;        // umbral para resembrar si baja demasiado
+      const ATTACK_COOLDOWN = 550;     // ms entre ataques de área 3x3
+      const ATTACK_FLASH_MS = 180;     // duración visual del pulso 3x3
+
+      // Referencias DOM
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const scoreP1El = document.getElementById("scoreP1");
+      const scoreP2El = document.getElementById("scoreP2");
+      const p2LabelEl = document.getElementById("p2Label");
+      const timerEl = document.getElementById("timerDisplay");
+      const aliveEl = document.getElementById("aliveDisplay");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const pauseOverlay = document.getElementById("pauseOverlay");
+      const endOverlay = document.getElementById("endOverlay");
+
+      const winnerTitle = document.getElementById("winnerTitle");
+      const winnerSubtitle = document.getElementById("winnerSubtitle");
+      const statP1Scrap = document.getElementById("statP1Scrap");
+      const statP1Kills = document.getElementById("statP1Kills");
+      const statP2Title = document.getElementById("statP2Title");
+      const statP2Scrap = document.getElementById("statP2Scrap");
+      const statP2Kills = document.getElementById("statP2Kills");
+
+      const modeBotBtn = document.getElementById("modeBotBtn");
+      const mode2PBtn = document.getElementById("mode2PBtn");
+      const diffRow = document.getElementById("diffRow");
+      const diffBtns = Array.from(diffRow.querySelectorAll("button[data-diff]"));
+
+      const startBtn = document.getElementById("startBtn");
+      const resumeBtn = document.getElementById("resumeBtn");
+      const restartFromPauseBtn = document.getElementById("restartFromPauseBtn");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+      const backMenuBtn = document.getElementById("backMenuBtn");
+      const btnTogglePause = document.getElementById("btnTogglePause");
+      const btnReset = document.getElementById("btnReset");
+      const btnToolbarMode = document.getElementById("btnToolbarMode");
+
+      // --- Estado global del juego ---
+      let mode = "bot";          // "bot" | "2p"
+      let botDifficulty = "normal"; // "easy" | "normal" | "hard"
+      let state = "menu";        // "menu" | "playing" | "paused" | "ended"
+
+      let grid = createGrid(EMPTY);
+      let scrapLife = createGrid(0); // ms restantes de cada resto
+      let cellAge = createGrid(0);   // generaciones vivas (para matiz de brillo)
+
+      let timeLeft = ROUND_DURATION;
+      let conwayAccum = 0;
+      let aliveCount = 0;
+      let lastFrameTime = 0;
+      let rafId = null;
+
+      // Efectos visuales: partículas y textos flotantes "+1"
+      let particles = [];
+      let floatTexts = [];
+
+      // Jugadores (en coordenadas continuas de grilla para movimiento fluido a 60 FPS)
+      const p1 = {
+        x: 6.5, y: ROWS / 2,
+        speed: 12.5,
+        score: 0, kills: 0,
+        attackCooldown: 0, attackFlash: 0,
+        color: "#00e5ff",
+        name: "Jugador 1"
+      };
+
+      const p2 = {
+        x: COLS - 6.5, y: ROWS / 2,
+        speed: 11.5,
+        score: 0, kills: 0,
+        attackCooldown: 0, attackFlash: 0,
+        color: "#ff6b35",
+        name: "Bot IA"
+      };
+
+      // Teclas activas
+      const keys = new Set();
+
+      // --- Utilidades de grilla ---
+      function createGrid(val) {
+        return Array.from({ length: ROWS }, () => new Array(COLS).fill(val));
+      }
+
+      function clearAll() {
+        grid = createGrid(EMPTY);
+        scrapLife = createGrid(0);
+        cellAge = createGrid(0);
+        particles = [];
+        floatTexts = [];
+      }
+
+      // Patrones clásicos de Conway para sembrar acción variada
+      const PATTERNS = [
+        // Glider
+        [[0,1],[1,2],[2,0],[2,1],[2,2]],
+        // Blinker
+        [[0,0],[0,1],[0,2]],
+        // Toad
+        [[0,1],[0,2],[0,3],[1,0],[1,1],[1,2]],
+        // R-pentomino
+        [[0,1],[0,2],[1,0],[1,1],[2,1]],
+        // Beacon
+        [[0,0],[0,1],[1,0],[2,3],[3,2],[3,3]]
+      ];
+
+      function seedPattern(pat, ox, oy) {
+        for (const [dr, dc] of pat) {
+          const r = (oy + dr + ROWS) % ROWS;
+          const c = (ox + dc + COLS) % COLS;
+          if (grid[r][c] === EMPTY) {
+            grid[r][c] = ALIVE;
+            cellAge[r][c] = 1;
+          }
+        }
+      }
+
+      function seedInitialBoard() {
+        clearAll();
+        // Sembrar ruido disperso y patrones clásicos
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (Math.random() < 0.16) {
+              grid[r][c] = ALIVE;
+              cellAge[r][c] = 1;
+            }
+          }
+        }
+        for (let i = 0; i < 6; i++) {
+          const pat = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+          seedPattern(pat, Math.floor(Math.random() * COLS), Math.floor(Math.random() * ROWS));
+        }
+        recountAlive();
+      }
+
+      function recountAlive() {
+        let count = 0;
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (grid[r][c] === ALIVE) count++;
+          }
+        }
+        aliveCount = count;
+      }
+
+      // Paso clásico del Juego de la Vida de Conway (bordes toroidales)
+      function stepConway() {
+        const next = createGrid(EMPTY);
+        let newAlive = 0;
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            let neighbors = 0;
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (dr === 0 && dc === 0) continue;
+                const nr = (r + dr + ROWS) % ROWS;
+                const nc = (c + dc + COLS) % COLS;
+                if (grid[nr][nc] === ALIVE) neighbors++;
+              }
+            }
+
+            const cur = grid[r][c];
+            if (cur === ALIVE) {
+              if (neighbors === 2 || neighbors === 3) {
+                next[r][c] = ALIVE;
+                cellAge[r][c] = Math.min(cellAge[r][c] + 1, 10);
+                newAlive++;
+              } else {
+                // Muere por reglas de Conway -> deja un resto farmeable
+                next[r][c] = SCRAP;
+                scrapLife[r][c] = SCRAP_LIFETIME;
+                cellAge[r][c] = 0;
+              }
+            } else if (cur === SCRAP) {
+              // Si un resto tiene exactamente 3 vecinas vivas, puede renacer como célula
+              if (neighbors === 3) {
+                next[r][c] = ALIVE;
+                scrapLife[r][c] = 0;
+                cellAge[r][c] = 1;
+                newAlive++;
+              } else {
+                next[r][c] = SCRAP;
+              }
+            } else {
+              if (neighbors === 3) {
+                next[r][c] = ALIVE;
+                cellAge[r][c] = 1;
+                newAlive++;
+              }
+            }
+          }
+        }
+
+        grid = next;
+        aliveCount = newAlive;
+
+        // Resiembra automática si la población baja demasiado
+        if (aliveCount < MIN_ALIVE_POP) {
+          for (let i = 0; i < 4; i++) {
+            const pat = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+            seedPattern(
+              pat,
+              Math.floor(Math.random() * (COLS - 4)) + 2,
+              Math.floor(Math.random() * (ROWS - 4)) + 2
+            );
+          }
+          recountAlive();
+        }
+      }
+
+      // --- Efectos visuales ---
+      function spawnParticles(gx, gy, color, count = 6) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.5 + Math.random() * 4.5;
+          particles.push({
+            x: gx,
+            y: gy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.6,
+            color,
+            size: 0.12 + Math.random() * 0.14
+          });
+        }
+      }
+
+      function spawnFloatText(gx, gy, text, color) {
+        floatTexts.push({
+          x: gx,
+          y: gy,
+          text,
+          color,
+          life: 0.75,
+          maxLife: 0.75
+        });
+      }
+
+      // --- Interacción jugador / grilla ---
+      function handlePlayerCellInteraction(player) {
+        const c = Math.floor(player.x);
+        const r = Math.floor(player.y);
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+
+        const cell = grid[r][c];
+        if (cell === ALIVE) {
+          // Mata la célula viva y deja un resto farmeable inmediatamente
+          grid[r][c] = SCRAP;
+          scrapLife[r][c] = SCRAP_LIFETIME;
+          cellAge[r][c] = 0;
+          aliveCount = Math.max(0, aliveCount - 1);
+          player.kills++;
+          spawnParticles(c + 0.5, r + 0.5, "#39d353", 5);
+        } else if (cell === SCRAP) {
+          // Recoge el resto y suma +1 punto
+          grid[r][c] = EMPTY;
+          scrapLife[r][c] = 0;
+          player.score++;
+          spawnParticles(c + 0.5, r + 0.5, "#f7c948", 6);
+          spawnFloatText(c + 0.5, r + 0.3, "+1", player.color);
+        }
+      }
+
+      // Ataque rápido de área 3x3 alrededor del jugador
+      function triggerAreaAttack(player) {
+        if (player.attackCooldown > 0) return;
+        player.attackCooldown = ATTACK_COOLDOWN;
+        player.attackFlash = ATTACK_FLASH_MS;
+
+        const centerC = Math.floor(player.x);
+        const centerR = Math.floor(player.y);
+        let killed = 0;
+
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const r = centerR + dr;
+            const c = centerC + dc;
+            if (r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
+
+            if (grid[r][c] === ALIVE) {
+              grid[r][c] = SCRAP;
+              scrapLife[r][c] = SCRAP_LIFETIME;
+              cellAge[r][c] = 0;
+              aliveCount = Math.max(0, aliveCount - 1);
+              player.kills++;
+              killed++;
+              spawnParticles(c + 0.5, r + 0.5, "#39d353", 5);
+            } else if (grid[r][c] === SCRAP) {
+              grid[r][c] = EMPTY;
+              scrapLife[r][c] = 0;
+              player.score++;
+              spawnParticles(c + 0.5, r + 0.5, "#f7c948", 5);
+              spawnFloatText(c + 0.5, r + 0.25, "+1", player.color);
+            }
+          }
+        }
+
+        if (killed > 0) {
+          spawnParticles(player.x, player.y, player.color, 8);
+        }
+      }
+
+      // --- IA del Bot (Jugador 2) ---
+      function updateBotAI(dt) {
+        let speedMult = 0.85;
+        let preferAttack = false;
+        if (botDifficulty === "easy") {
+          speedMult = 0.62;
+        } else if (botDifficulty === "hard") {
+          speedMult = 1.08;
+          preferAttack = true;
+        } else {
+          speedMult = 0.88;
+          preferAttack = true;
+        }
+
+        let targetX = null;
+        let targetY = null;
+        let bestDist = Infinity;
+
+        // 1) Prioriza restos farmeables cercanos
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (grid[r][c] === SCRAP) {
+              const dx = c + 0.5 - p2.x;
+              const dy = r + 0.5 - p2.y;
+              const dist = Math.hypot(dx, dy);
+              // Bonus para que priorice restos sobre células vivas
+              if (dist < bestDist) {
+                bestDist = dist;
+                targetX = c + 0.5;
+                targetY = r + 0.5;
+              }
+            }
+          }
+        }
+
+        // 2) Si no hay restos cerca, busca la célula viva más cercana para matarla
+        if (targetX === null || bestDist > 12) {
+          let bestCellDist = Infinity;
+          let cx = null, cy = null;
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              if (grid[r][c] === ALIVE) {
+                const dx = c + 0.5 - p2.x;
+                const dy = r + 0.5 - p2.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < bestCellDist) {
+                  bestCellDist = dist;
+                  cx = c + 0.5;
+                  cy = r + 0.5;
+                }
+              }
+            }
+          }
+          if (cx !== null && (targetX === null || bestCellDist + 3 < bestDist)) {
+            targetX = cx;
+            targetY = cy;
+          }
+        }
+
+        if (targetX !== null && targetY !== null) {
+          const dx = targetX - p2.x;
+          const dy = targetY - p2.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.08) {
+            p2.x += (dx / dist) * p2.speed * speedMult * dt;
+            p2.y += (dy / dist) * p2.speed * speedMult * dt;
+          }
+          if (preferAttack && dist < 1.8 && p2.attackCooldown <= 0) {
+            triggerAreaAttack(p2);
+          }
+        }
+
+        clampPlayer(p2);
+      }
+
+      function clampPlayer(p) {
+        p.x = Math.max(0.45, Math.min(COLS - 0.45, p.x));
+        p.y = Math.max(0.45, Math.min(ROWS - 0.45, p.y));
+      }
+
+      // --- Actualización principal (60 FPS) ---
+      function update(dt) {
+        if (state !== "playing") return;
+
+        // Temporizador de ronda
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endRound();
+          return;
+        }
+
+        // Intervalo independiente de Conway
+        conwayAccum += dt * 1000;
+        while (conwayAccum >= CONWAY_INTERVAL) {
+          conwayAccum -= CONWAY_INTERVAL;
+          stepConway();
+        }
+
+        // Decaimiento de restos (estado 2)
+        const dtMs = dt * 1000;
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (grid[r][c] === SCRAP) {
+              scrapLife[r][c] -= dtMs;
+              if (scrapLife[r][c] <= 0) {
+                grid[r][c] = EMPTY;
+                scrapLife[r][c] = 0;
+              }
+            }
+          }
+        }
+
+        // Cooldowns de ataque
+        p1.attackCooldown = Math.max(0, p1.attackCooldown - dtMs);
+        p1.attackFlash = Math.max(0, p1.attackFlash - dtMs);
+        p2.attackCooldown = Math.max(0, p2.attackCooldown - dtMs);
+        p2.attackFlash = Math.max(0, p2.attackFlash - dtMs);
+
+        // Movimiento Jugador 1 (WASD o Flechas)
+        let dx1 = 0, dy1 = 0;
+        if (keys.has("KeyA") || keys.has("ArrowLeft")) dx1 -= 1;
+        if (keys.has("KeyD") || keys.has("ArrowRight")) dx1 += 1;
+        if (keys.has("KeyW") || keys.has("ArrowUp")) dy1 -= 1;
+        if (keys.has("KeyS") || keys.has("ArrowDown")) dy1 += 1;
+        if (dx1 !== 0 || dy1 !== 0) {
+          const len = Math.hypot(dx1, dy1);
+          p1.x += (dx1 / len) * p1.speed * dt;
+          p1.y += (dy1 / len) * p1.speed * dt;
+          clampPlayer(p1);
+        }
+
+        // Movimiento Jugador 2 (Bot IA o 2P local IJKL)
+        if (mode === "bot") {
+          updateBotAI(dt);
+        } else {
+          let dx2 = 0, dy2 = 0;
+          if (keys.has("KeyJ")) dx2 -= 1;
+          if (keys.has("KeyL")) dx2 += 1;
+          if (keys.has("KeyI")) dy2 -= 1;
+          if (keys.has("KeyK")) dy2 += 1;
+          if (dx2 !== 0 || dy2 !== 0) {
+            const len = Math.hypot(dx2, dy2);
+            p2.x += (dx2 / len) * p2.speed * dt;
+            p2.y += (dy2 / len) * p2.speed * dt;
+            clampPlayer(p2);
+          }
+        }
+
+        // Colisiones con celdas vivas y restos
+        handlePlayerCellInteraction(p1);
+        handlePlayerCellInteraction(p2);
+
+        // Actualizar partículas
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Actualizar textos flotantes
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y -= 1.6 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+
+        updateHUD();
+      }
+
+      function updateHUD() {
+        scoreP1El.textContent = p1.score;
+        scoreP2El.textContent = p2.score;
+        const sec = Math.ceil(timeLeft);
+        timerEl.textContent = sec;
+        timerEl.classList.toggle("urgent", sec <= 10 && state === "playing");
+        aliveEl.textContent = `${aliveCount} células`;
+      }
+
+      // --- Renderizado en Canvas ---
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function draw() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const cw = w / COLS;
+        const ch = h / ROWS;
+
+        // Fondo oscuro
+        ctx.fillStyle = "#090c10";
+        ctx.fillRect(0, 0, w, h);
+
+        // Líneas sutiles de grilla
+        ctx.strokeStyle = "rgba(48, 54, 61, 0.28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 1; c < COLS; c++) {
+          const x = Math.round(c * cw) + 0.5;
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let r = 1; r < ROWS; r++) {
+          const y = Math.round(r * ch) + 0.5;
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+
+        // Dibujar células vivas y restos
+        const now = performance.now();
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const val = grid[r][c];
+            if (val === ALIVE) {
+              const pad = Math.max(1, cw * 0.1);
+              const age = cellAge[r][c];
+              ctx.fillStyle = age > 4 ? "#56f073" : "#39d353";
+              ctx.fillRect(c * cw + pad, r * ch + pad, cw - pad * 2, ch - pad * 2);
+            } else if (val === SCRAP) {
+              const ratio = Math.max(0.15, scrapLife[r][c] / SCRAP_LIFETIME);
+              const blink = ratio < 0.3 ? (Math.sin(now * 0.025) > 0 ? 1 : 0.35) : 1;
+              const cx = (c + 0.5) * cw;
+              const cy = (r + 0.5) * ch;
+              const rad = Math.min(cw, ch) * 0.28 * (0.65 + 0.35 * ratio);
+
+              ctx.save();
+              ctx.globalAlpha = ratio * blink;
+              ctx.fillStyle = "#f7c948";
+              ctx.shadowColor = "#f7c948";
+              ctx.shadowBlur = 8;
+              ctx.beginPath();
+              ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+
+        // Dibujar área de ataque 3x3 si está activa
+        drawAttackFlash(p1, cw, ch);
+        drawAttackFlash(p2, cw, ch);
+
+        // Dibujar jugadores
+        drawPlayer(p1, cw, ch, "J1");
+        drawPlayer(p2, cw, ch, mode === "bot" ? "IA" : "J2");
+
+        // Partículas
+        for (const pt of particles) {
+          const alpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x * cw - 2, pt.y * ch - 2, 4, 4);
+          ctx.restore();
+        }
+
+        // Textos flotantes "+1"
+        ctx.font = `bold ${Math.max(12, Math.floor(ch * 0.65))}px ${getComputedStyle(document.body).fontFamily}`;
+        ctx.textAlign = "center";
+        for (const ft of floatTexts) {
+          const alpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = ft.color;
+          ctx.shadowColor = ft.color;
+          ctx.shadowBlur = 6;
+          ctx.fillText(ft.text, ft.x * cw, ft.y * ch);
+          ctx.restore();
+        }
+      }
+
+      function drawAttackFlash(p, cw, ch) {
+        if (p.attackFlash <= 0) return;
+        const alpha = p.attackFlash / ATTACK_FLASH_MS;
+        const cc = Math.floor(p.x);
+        const cr = Math.floor(p.y);
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.fillStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = alpha * 0.35;
+        ctx.fillRect((cc - 1) * cw, (cr - 1) * ch, cw * 3, ch * 3);
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.strokeRect((cc - 1) * cw, (cr - 1) * ch, cw * 3, ch * 3);
+        ctx.restore();
+      }
+
+      function drawPlayer(p, cw, ch, tag) {
+        const px = p.x * cw;
+        const py = p.y * ch;
+        const r = Math.min(cw, ch) * 0.48;
+
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#0d1117";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = "#0d1117";
+        ctx.font = `900 ${Math.max(9, Math.floor(r * 0.85))}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tag, px, py + 0.5);
+        ctx.restore();
+      }
+
+      // --- Loop principal ---
+      function loop(ts) {
+        if (!lastFrameTime) lastFrameTime = ts;
+        const dt = Math.min(0.05, (ts - lastFrameTime) / 1000);
+        lastFrameTime = ts;
+
+        update(dt);
+        draw();
+
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // --- Control de flujo de juego ---
+      function setMode(newMode) {
+        mode = newMode;
+        modeBotBtn.classList.toggle("active", mode === "bot");
+        mode2PBtn.classList.toggle("active", mode === "2p");
+        diffRow.style.display = mode === "bot" ? "flex" : "none";
+        p2.name = mode === "bot" ? "Bot IA" : "Jugador 2";
+        p2LabelEl.textContent = p2.name;
+        statP2Title.textContent = p2.name;
+        btnToolbarMode.textContent = mode === "bot" ? "Modo: vs Bot IA" : "Modo: 2P Local";
+      }
+
+      function startRound() {
+        p1.x = 6.5; p1.y = ROWS / 2; p1.score = 0; p1.kills = 0;
+        p1.attackCooldown = 0; p1.attackFlash = 0;
+        p2.x = COLS - 6.5; p2.y = ROWS / 2; p2.score = 0; p2.kills = 0;
+        p2.attackCooldown = 0; p2.attackFlash = 0;
+
+        timeLeft = ROUND_DURATION;
+        conwayAccum = 0;
+        seedInitialBoard();
+        updateHUD();
+
+        state = "playing";
+        startOverlay.classList.add("hidden");
+        pauseOverlay.classList.add("hidden");
+        endOverlay.classList.add("hidden");
+        btnTogglePause.disabled = false;
+        btnTogglePause.textContent = "Pausar";
+        lastFrameTime = performance.now();
+      }
+
+      function togglePause() {
+        if (state === "playing") {
+          state = "paused";
+          pauseOverlay.classList.remove("hidden");
+          btnTogglePause.textContent = "Reanudar";
+        } else if (state === "paused") {
+          state = "playing";
+          pauseOverlay.classList.add("hidden");
+          btnTogglePause.textContent = "Pausar";
+          lastFrameTime = performance.now();
+        }
+      }
+
+      function endRound() {
+        state = "ended";
+        btnTogglePause.disabled = true;
+        updateHUD();
+
+        statP1Scrap.textContent = p1.score;
+        statP1Kills.textContent = p1.kills;
+        statP2Scrap.textContent = p2.score;
+        statP2Kills.textContent = p2.kills;
+
+        if (p1.score > p2.score) {
+          winnerTitle.textContent = "¡Victoria de Jugador 1!";
+          winnerSubtitle.textContent = `Dominaste el tablero con ${p1.score} restos recogidos frente a ${p2.score}.`;
+        } else if (p2.score > p1.score) {
+          winnerTitle.textContent = `¡Victoria de ${p2.name}!`;
+          winnerSubtitle.textContent = `${p2.name} se llevó la ronda con ${p2.score} restos frente a ${p1.score}.`;
+        } else {
+          winnerTitle.textContent = "¡Empate!";
+          winnerSubtitle.textContent = `Ambos jugadores terminaron igualados con ${p1.score} restos recogidos.`;
+        }
+
+        endOverlay.classList.remove("hidden");
+      }
+
+      // --- Eventos ---
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        draw();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        keys.add(e.code);
+
+        if (state === "playing") {
+          if (e.code === "Space") triggerAreaAttack(p1);
+          if (e.code === "Enter" && mode === "2p") triggerAreaAttack(p2);
+          if (e.code === "KeyP" || e.code === "Escape") togglePause();
+        } else if (state === "paused" && (e.code === "KeyP" || e.code === "Escape")) {
+          togglePause();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keys.delete(e.code);
+      });
+
+      modeBotBtn.addEventListener("click", () => setMode("bot"));
+      mode2PBtn.addEventListener("click", () => setMode("2p"));
+
+      diffBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          botDifficulty = btn.dataset.diff;
+          diffBtns.forEach((b) => b.classList.toggle("active", b === btn));
+          diffBtns.forEach((b) => b.classList.toggle("p2", b === btn));
+        });
+      });
+
+      startBtn.addEventListener("click", startRound);
+      playAgainBtn.addEventListener("click", startRound);
+      restartFromPauseBtn.addEventListener("click", startRound);
+      resumeBtn.addEventListener("click", togglePause);
+      btnTogglePause.addEventListener("click", togglePause);
+
+      btnReset.addEventListener("click", () => {
+        if (state === "menu") {
+          seedInitialBoard();
+          draw();
+        } else {
+          startRound();
+        }
+      });
+
+      btnToolbarMode.addEventListener("click", () => {
+        setMode(mode === "bot" ? "2p" : "bot");
+      });
+
+      backMenuBtn.addEventListener("click", () => {
+        state = "menu";
+        endOverlay.classList.add("hidden");
+        pauseOverlay.classList.add("hidden");
+        startOverlay.classList.remove("hidden");
+        btnTogglePause.disabled = true;
+      });
+
+      // Inicialización
+      window.addEventListener("load", () => {
+        setMode("bot");
+        resizeCanvas();
+        seedInitialBoard();
+        updateHUD();
+        rafId = requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>

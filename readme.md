@@ -1,4 +1,4 @@
-# 🦠 Life Harvest v7.5.3
+# 🦠 Life Harvest v7.5.4
 
 **Life Harvest** es un juego de acción rápida en navegador construido sobre las reglas del **Juego de la Vida de Conway**. En rondas de **60 segundos**, enfrentás a una IA adaptativa para cosechar células vivas, encadenar combos de restos, plantar **minas (bombitas)**, desatar el **Modo Caníbal** e invertir tu **Biomasa** en mejoras permanentes y skins.
 
@@ -120,7 +120,7 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
 - **v7.5.3**
   - Versión unificada desde `GAME_VERSION` para el título, el menú y la telemetría.
   - Skin **LCD Verde**, anteriormente llamada GameBoy, conservando compatibilidad con guardados existentes.
-- **v7.5.34**
+- **v7.5.3.4**
 - Corrección del desplazamiento de la página al usar flechas o Espacio
   dentro del iframe de itch.io (`preventDefault` en fase de captura y
   `overscroll-behavior: none`).

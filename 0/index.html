@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d1117" />
+    <title>
+      Life Harvest v7.4.5 — Arenas, Mapa Aleatorio, BFS + Sprint & Wrap
+    </title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <div class="hud">
+        <div class="score-box p1">
+          <span class="label">J1</span>
+          <span class="score" id="s1">0</span>
+          <span class="combo" id="c1"></span>
+        </div>
+        <div class="timer-box">
+          <div class="timer" id="timer">60</div>
+          <div class="phase-tag" id="phaseTag">FASE 1 · INICIO</div>
+          <div class="time-bar-wrap">
+            <div class="time-bar" id="timeBar"></div>
+          </div>
+        </div>
+        <div class="score-box p2">
+          <span class="label" id="p2Label">Bot IA</span>
+          <span class="score" id="s2">0</span>
+          <span class="combo" id="c2"></span>
+        </div>
+      </div>
+
+      <div class="stage-area">
+        <div class="canvas-wrap" id="wrap">
+          <canvas id="game"></canvas>
+          <div class="floating-joy" id="floatingJoy">
+            <div class="floating-knob" id="floatingKnob"></div>
+          </div>
+
+          <div class="tutorial-hud" id="tutorialHud">
+            <div class="tutorial-box">
+              <div class="tut-step" id="tut1">
+                <span class="tut-dot" id="tutDot1">1</span> Arrastrá para
+                moverte
+              </div>
+              <div class="tut-step" id="tut2">
+                <span class="tut-dot" id="tutDot2">2</span> Juntá 3 restos
+              </div>
+              <div class="tut-step" id="tut3">
+                <span class="tut-dot" id="tutDot3">3</span> Agarrá la 🍒
+              </div>
+              <button class="tut-skip" id="tutSkipBtn">Saltar</button>
+            </div>
+          </div>
+
+          <div class="overlay hidden" id="firstVisitOverlay">
+            <h1>LIFE <span>HARVEST</span> v7.4.5</h1>
+            <p class="subtitle">
+              <b>Matá células verdes</b>, <b>juntá restos amarillos</b> y
+              cuidate de las <b>rojas hostiles</b>. Con la
+              <b>🍒 cereza</b> activás el <b>Modo Caníbal</b> y le robás puntos
+              al bot.
+            </p>
+            <div class="first-visit-icons">
+              <div class="fv-card">
+                <div class="fv-icon">🖱️</div>
+                <div class="fv-title">Arrastrá</div>
+                <div class="fv-desc">
+                  Movete por la grilla arrastrando el dedo o el mouse (o WASD).
+                </div>
+              </div>
+              <div class="fv-card">
+                <div class="fv-icon">🟩</div>
+                <div class="fv-title">Matá / Juntá</div>
+                <div class="fv-desc">
+                  Atacá células verdes y recogé los restos amarillos. Rojo te
+                  aturde.
+                </div>
+              </div>
+              <div class="fv-card">
+                <div class="fv-icon">🍒</div>
+                <div class="fv-title">Cereza</div>
+                <div class="fv-desc">
+                  Activá el Modo Caníbal y robale 3 puntos al bot.
+                </div>
+              </div>
+            </div>
+            <div class="controls-row">
+              <button class="primary" id="fvPlayBtn">JUGAR YA</button>
+              <button class="bio-btn" id="fvLabBtn">🧪 Ver Lab</button>
+            </div>
+            <p class="subtitle">
+              En la primera ronda te voy guiando paso a paso.
+            </p>
+          </div>
+
+          <div class="overlay hidden" id="menu">
+            <h1>LIFE <span>HARVEST</span> v7.4.5</h1>
+            <div class="bio-pill" id="menuBio">🪙 Biomasa: 0</div>
+            <p class="subtitle">
+              Elegí <b>arena</b> y dificultad. <b>3 fases:</b> Inicio (60–40s) ·
+              Presión con gliders dobles (40–20s) · <b>Fiebre x2</b> (20–0s).
+            </p>
+            <div class="controls-row">
+              <select id="arenaSelect">
+                <option value="random" selected>Aleatorio</option>
+                <option value="open">Abierta</option>
+                <option value="pillars">4 Pilares</option>
+                <option value="corridor">Pasillo Central</option>
+                <option value="fortress">Fortaleza</option>
+              </select>
+              <select id="modeSelect">
+                <option value="bot-easy">Bot: Fácil (+8🪙)</option>
+                <option value="bot-med" selected>Bot: Normal (+15🪙)</option>
+                <option value="bot-hard">Bot: Difícil (+30🪙)</option>
+              </select>
+            </div>
+            <div class="controls-row">
+              <label class="toggle-pill" for="wrapToggle">
+                <input type="checkbox" id="wrapToggle" />
+                <span>🔁 Teletransporte en bordes</span>
+              </label>
+            </div>
+            <div class="controls-row">
+              <label for="padSelect">Control móvil:</label>
+              <select id="padSelect">
+                <option value="dpad">4 Botones (Cruceta)</option>
+                <option value="joystick">Pad redondo (Flotante)</option>
+              </select>
+            </div>
+            <div class="controls-row">
+              <button class="primary" id="startBtn">JUGAR (60s)</button>
+              <button class="bio-btn" id="openLabBtn">🧪 Lab</button>
+            </div>
+            <div class="controls-row">
+              <button id="hunterNoneBtn" class="hunter-active">Normal</button>
+              <button id="hunterP1Btn">Cazador: J1</button>
+              <button id="hunterP2Btn">Cazador: Bot</button>
+            </div>
+            <div class="controls-row">
+              <button id="autoAtkBtn" class="auto-on">Auto-ataque: SÍ</button>
+              <button id="themeBtn">🌙 Oscuro</button>
+            </div>
+            <div class="record-box" id="recordBox">Récord: —</div>
+          </div>
+
+          <div class="overlay hidden" id="labOverlay">
+            <h1>🧪 <span>LABORATORIO</span></h1>
+            <div class="bio-pill" id="labBio">🪙 Biomasa: 0</div>
+            <div class="lab-section-title">Núcleo de mejoras (3 pilares)</div>
+            <div class="lab-grid" id="labUpgrades"></div>
+            <div class="lab-section-title">Skins desbloqueables</div>
+            <div class="lab-grid" id="labSkins"></div>
+            <div class="controls-row" style="margin-top: 4px">
+              <button class="primary" id="closeLabBtn">VOLVER</button>
+              <button id="resetSaveBtn">🗑 Resetear progreso</button>
+            </div>
+          </div>
+
+          <div class="overlay hidden" id="endScreen">
+            <h1 id="winnerTitle">FIN DE RONDA</h1>
+            <p class="subtitle" id="endStats"></p>
+            <div class="record-box" id="endBioBox"></div>
+            <div class="record-box" id="endRecord"></div>
+            <div class="controls-row">
+              <button class="primary" id="replayBtn">REVANCHA</button>
+              <button class="bio-btn" id="endLabBtn">🧪 Lab</button>
+              <button id="menuBtn">MENÚ</button>
+            </div>
+          </div>
+
+          <div class="pause-overlay hidden" id="pauseOverlay">
+            <h2>PAUSA</h2>
+            <div class="controls-row">
+              <button class="primary" id="resumeBtn">REANUDAR</button>
+              <button id="quitBtn">MENÚ</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="mobile-controls"
+        class="mobile-controls"
+        aria-label="Controles táctiles"
+      >
+        <div class="dpad" aria-label="Dirección">
+          <button
+            type="button"
+            class="dpad-btn up"
+            data-dx="0"
+            data-dy="-1"
+            aria-label="Arriba"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="dpad-btn left"
+            data-dx="-1"
+            data-dy="0"
+            aria-label="Izquierda"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            class="dpad-btn right"
+            data-dx="1"
+            data-dy="0"
+            aria-label="Derecha"
+          >
+            ▶
+          </button>
+          <button
+            type="button"
+            class="dpad-btn down"
+            data-dx="0"
+            data-dy="1"
+            aria-label="Abajo"
+          >
+            ▼
+          </button>
+        </div>
+
+        <button
+          id="btn-bomb-mobile"
+          class="mobile-bomb-btn"
+          type="button"
+          aria-label="Plantar bomba"
+        >
+          💣<span id="mobile-bomb-count">0</span>
+        </button>
+      </div>
+
+      <div class="footer-bar">
+        <span id="cellCount">Vivas: 0</span>
+        <div class="controls-row">
+          <button id="fullscreenBtn">⛶</button>
+          <button id="pauseBtn">⏸</button>
+          <button id="themeFooterBtn">🌙</button>
+          <button id="muteBtn">🔊</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./game.js" defer></script>
+  </body>
+</html>
