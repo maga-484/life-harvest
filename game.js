@@ -34,7 +34,54 @@
 
   let runId = "",
     inputUsed = "unknown";
-  const roundStats = { stunHits: 0, cherriesJ1: 0, cherriesBot: 0 };
+  const roundStats = {
+    stunHits: 0,
+    cherriesJ1: 0,
+    cherriesBot: 0,
+    bombsJ1: 0,
+    bombsBot: 0,
+  };
+
+  // === Declaradas arriba para evitar ReferenceError (TDZ) en clearInputs() ===
+  const keys = {};
+  let joyPointerId = null,
+    joyOriginX = 0,
+    joyOriginY = 0,
+    joyDx = 0,
+    joyDy = 0,
+    activeDpadPointerId = null;
+  const fJoy = document.getElementById("floatingJoy");
+  const fKnob = document.getElementById("floatingKnob");
+  const wrap = document.getElementById("wrap");
+  const bombHintEl = document.getElementById("bombHint");
+  let bombHintShown = false;
+  let bombHintTimer = 0;
+
+  function clearInputs() {
+    joyPointerId = null;
+    activeDpadPointerId = null;
+    joyDx = 0;
+    joyDy = 0;
+    if (fJoy) fJoy.classList.remove("visible");
+    if (fKnob) fKnob.style.transform = "translate(0,0)";
+    for (const k of Object.keys(keys)) keys[k] = false;
+  }
+
+  function showBombHint() {
+    if (bombHintShown || !bombHintEl) return;
+    bombHintShown = true;
+    const isMobile = getDeviceType() === "mobile";
+    bombHintEl.textContent = isMobile
+      ? "💣 Un toque planta; doble toque detona"
+      : "💣 Pulsá B para plantar la mina";
+    bombHintEl.classList.remove("hidden");
+    bombHintTimer = 6.0;
+  }
+
+  function hideBombHint() {
+    bombHintTimer = 0;
+    if (bombHintEl) bombHintEl.classList.add("hidden");
+  }
 
   function createTelemetryId() {
     return (
@@ -165,16 +212,20 @@
     save.wrapEdges = wrapEdges;
     writeSave();
     applyWrapClass();
+    if (!running) {
+      initGrid();
+      draw();
+    }
   };
 
   let padMode = localStorage.getItem("lh-pad-mode") || "dpad";
   const padSelect = document.getElementById("padSelect");
-  const mobileControlsEl = document.getElementById("mobile-controls");
   const dpadEl = document.querySelector(".dpad");
 
   function applyPadMode() {
     if (padSelect) padSelect.value = padMode;
     if (dpadEl) dpadEl.style.display = padMode === "dpad" ? "grid" : "none";
+    clearInputs();
   }
 
   if (padSelect) {
@@ -185,6 +236,7 @@
     };
   }
   applyPadMode();
+
   let tutorial = {
     active: false,
     step: 0,
@@ -283,7 +335,7 @@
     conwayGen = 0,
     gliderTimer = 0;
   let cherry = { x: -1, y: -1, cooldown: CHERRY_FIRST, active: false };
-  let bombs = []; // { x, y, owner: 'p1'|'p2', fuse }
+  let bombs = [];
   let celebration = { active: false, timer: 0, winner: null };
   let lastRewardInfo = null;
 
@@ -343,16 +395,6 @@
     bombAmmo: 0,
     bombCd: 0,
   };
-  const keys = {};
-
-  let joyPointerId = null,
-    joyOriginX = 0,
-    joyOriginY = 0,
-    joyDx = 0,
-    joyDy = 0;
-  const fJoy = document.getElementById("floatingJoy");
-  const fKnob = document.getElementById("floatingKnob");
-  const wrap = document.getElementById("wrap");
 
   function cssVar(n) {
     return getComputedStyle(document.documentElement)
@@ -365,14 +407,16 @@
     } catch (e) {}
   }
 
+  // Congela COLS/ROWS durante una partida activa o celebración
   function detectOrientationGrid() {
+    if (running || celebration.active) return;
     const isPortrait = window.innerHeight > window.innerWidth;
     const newCols = isPortrait ? 30 : 48,
       newRows = isPortrait ? 48 : 30;
     if (newCols !== COLS || newRows !== ROWS) {
       COLS = newCols;
       ROWS = newRows;
-      if (!running) initGrid();
+      initGrid();
     }
   }
 
@@ -512,12 +556,17 @@
     resizeCanvas();
     draw();
   });
-  window.addEventListener("orientationchange", () =>
+  window.addEventListener("orientationchange", () => {
+    clearInputs();
     setTimeout(() => {
       resizeCanvas();
       draw();
-    }, 180),
-  );
+    }, 180);
+  });
+  window.addEventListener("blur", clearInputs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearInputs();
+  });
   if (window.ResizeObserver)
     new ResizeObserver(() => {
       resizeCanvas();
@@ -589,10 +638,6 @@
     return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
   }
 
-  /**
-   * Generador pseudoaleatorio determinista (Mulberry32)
-   * Permite reproducir exactamente el mismo mapa usando la misma semilla (seed).
-   */
   function createRNG(seed) {
     let a = seed >>> 0;
     return function () {
@@ -604,10 +649,7 @@
     };
   }
 
-  /**
-   * Valida la conectividad total usando BFS con soporte para border wrap (toroidal).
-   */
-  function ensureConnectivityBFS(grid, cols, rows, wrap = true) {
+  function ensureConnectivityBFS(grid, cols, rows, wrap = wrapEdges) {
     let start = null;
     let totalOpen = 0;
 
@@ -660,15 +702,12 @@
     return reached === totalOpen;
   }
 
-  /**
-   * Genera un mapa simétrico aleatorio (estilo origami) por dobleces.
-   */
   function generateOrigamiArena(cols, rows, options = {}) {
     const {
       seed = Math.floor(Math.random() * 999999),
       density = 0.08,
       mode = "quad",
-      wrap = true,
+      wrap = wrapEdges,
       safeSpawns = [{ x: Math.floor(cols / 2), y: Math.floor(rows / 2), r: 3 }],
       maxAttempts = 12,
     } = options;
@@ -771,7 +810,7 @@
         seed: Math.floor(Math.random() * 999999),
         density: 0.08,
         mode: "quad",
-        wrap: true,
+        wrap: wrapEdges,
         safeSpawns: [
           { x: mx, y: my, r: 4 },
           { x: 2, y: 2, r: 1 },
@@ -1150,6 +1189,7 @@
       p.bombAmmo = (p.bombAmmo || 0) + 1;
       addFloat(p.x, p.y - 1, "💣 +1", cssVar("--scrap"));
       beep(880, 0.06, "square", 0.05, 1320);
+      if (p === p1) showBombHint();
     }
     spawnParticles(x, y, cssVar("--scrap"), 8, 1.0);
     addFloat(
@@ -1179,6 +1219,12 @@
 
     p.bombAmmo--;
     p.bombCd = BOMB_COOLDOWN;
+    if (p === p1) {
+      roundStats.bombsJ1++;
+      hideBombHint();
+    } else {
+      roundStats.bombsBot++;
+    }
     bombs.push({
       x: p.x,
       y: p.y,
@@ -1672,6 +1718,10 @@
     }
     updatePhase();
     if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+    if (bombHintTimer > 0) {
+      bombHintTimer -= dt;
+      if (bombHintTimer <= 0) hideBombHint();
+    }
 
     for (let y = 0; y < ROWS; y++)
       for (let x = 0; x < COLS; x++)
@@ -1698,7 +1748,6 @@
       updateBouncePhysics(p, dt);
     });
 
-    // === minas (una sola vez por frame) ===
     for (let i = bombs.length - 1; i >= 0; i--) {
       const b = bombs[i];
       b.fuse -= dt;
@@ -1822,7 +1871,6 @@
     document.getElementById("cellCount").textContent =
       `Vivas: ${alive} · 🪙${save.bio}${wrapEdges ? " · 🔁" : ""}`;
 
-    // === Sincronizar botón táctil de bomba ===
     if (mobileBombCount && btnBombMobile) {
       mobileBombCount.textContent = p1.bombAmmo || 0;
       btnBombMobile.classList.toggle(
@@ -1936,7 +1984,6 @@
       }
     }
 
-    // === Dibujar minas / bombitas (siempre visibles) ===
     for (const b of bombs) {
       const bx = b.x * CELL + CELL / 2;
       const by = b.y * CELL + CELL / 2;
@@ -2147,12 +2194,17 @@
 
   function startGame(withTutorial = false) {
     initAudio();
+    clearInputs();
     runId = createTelemetryId();
     inputUsed = "unknown";
     roundStats.stunHits = 0;
     roundStats.cherriesJ1 = 0;
     roundStats.cherriesBot = 0;
+    roundStats.bombsJ1 = 0;
+    roundStats.bombsBot = 0;
     bombs = [];
+    bombHintShown = false;
+    hideBombHint();
     p1.bombAmmo = 0;
     p1.bombCd = 0;
     p2.bombAmmo = 0;
@@ -2242,6 +2294,8 @@
   function endGame() {
     if (!running) return;
     running = false;
+    clearInputs();
+    hideBombHint();
     document.body.classList.remove("playing");
     if (tutorial.active) finishTutorial(true);
 
@@ -2275,6 +2329,7 @@
     enviarMetricas({
       mode,
       arena,
+      arena_seed: arena === "random" ? window.lastOrigamiSeed ?? "" : "",
       wrap: wrapEdges,
       j1_score: p1.score,
       bot_score: p2.score,
@@ -2298,10 +2353,10 @@
       cherries_bot: roundStats.cherriesBot,
       bot_scraps: p2.scraps,
       bot_kills: p2.kills,
-      bombsJ1: p1.bombAmmo || 0,
-      bombsBot: p2.bombAmmo || 0,
-      bombs_j1: roundStats.bombsJ1,
-      bombs_bot: roundStats.bombsBot,
+      bomb_ammo_j1: p1.bombAmmo || 0,
+      bomb_ammo_bot: p2.bombAmmo || 0,
+      bombs_planted_j1: roundStats.bombsJ1,
+      bombs_planted_bot: roundStats.bombsBot,
     });
 
     if (p1.score !== p2.score) {
@@ -2344,9 +2399,11 @@
   function togglePause() {
     if (!running) return;
     paused = !paused;
+    if (paused) clearInputs();
     document.getElementById("pauseOverlay").classList.toggle("hidden", !paused);
   }
   function openLab() {
+    clearInputs();
     renderLab();
     document.getElementById("menu").classList.add("hidden");
     document.getElementById("endScreen").classList.add("hidden");
@@ -2354,9 +2411,12 @@
     document.getElementById("labOverlay").classList.remove("hidden");
   }
   function openMenu() {
+    clearInputs();
     document.getElementById("menu").classList.remove("hidden");
     document.getElementById("firstVisitOverlay").classList.add("hidden");
     document.getElementById("endScreen").classList.add("hidden");
+    resizeCanvas();
+    draw();
   }
 
   window.addEventListener("keydown", (e) => {
@@ -2394,12 +2454,13 @@
     keys[e.code] = false;
   });
 
+  // === Joystick flotante con captura y liberación robusta ===
   wrap.addEventListener("pointerdown", (e) => {
     if (
       !running ||
       paused ||
       e.target.closest(
-        "button, select, label, .overlay, .pause-overlay, .tutorial-box",
+        "button, select, label, .overlay, .pause-overlay, .tutorial-box, .mobile-controls",
       )
     )
       return;
@@ -2407,6 +2468,9 @@
     if (joyPointerId !== null) return;
     inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
     joyPointerId = e.pointerId;
+    try {
+      wrap.setPointerCapture(e.pointerId);
+    } catch (_) {}
     const rect = wrap.getBoundingClientRect();
     joyOriginX = e.clientX - rect.left;
     joyOriginY = e.clientY - rect.top;
@@ -2431,14 +2495,21 @@
     joyDy = dy / max;
   });
   function endJoy(e) {
-    if (e.pointerId !== joyPointerId) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== joyPointerId) return;
+    try {
+      if (joyPointerId !== null && wrap.hasPointerCapture(joyPointerId)) {
+        wrap.releasePointerCapture(joyPointerId);
+      }
+    } catch (_) {}
     joyPointerId = null;
     joyDx = 0;
     joyDy = 0;
     fJoy.classList.remove("visible");
+    fKnob.style.transform = "translate(0,0)";
   }
   wrap.addEventListener("pointerup", endJoy);
   wrap.addEventListener("pointercancel", endJoy);
+  wrap.addEventListener("lostpointercapture", endJoy);
 
   document.getElementById("arenaSelect").onchange = (e) => {
     arena = e.target.value;
@@ -2463,6 +2534,8 @@
   document.getElementById("closeLabBtn").onclick = () => {
     document.getElementById("labOverlay").classList.add("hidden");
     document.getElementById("menu").classList.remove("hidden");
+    resizeCanvas();
+    draw();
   };
   document.getElementById("resetSaveBtn").onclick = () => {
     if (!confirm("¿Borrar toda tu Biomasa, mejoras, skins y récord?")) return;
@@ -2480,11 +2553,15 @@
   document.getElementById("quitBtn").onclick = () => {
     paused = false;
     running = false;
+    clearInputs();
+    hideBombHint();
     document.body.classList.remove("playing");
     celebration.active = false;
     document.body.classList.remove("phase-pressure", "phase-fever");
     document.getElementById("pauseOverlay").classList.add("hidden");
     document.getElementById("menu").classList.remove("hidden");
+    resizeCanvas();
+    draw();
   };
   document.getElementById("themeBtn").onclick = toggleTheme;
   document.getElementById("themeFooterBtn").onclick = toggleTheme;
@@ -2516,6 +2593,7 @@
     p2: document.getElementById("hunterP2Btn"),
   };
 
+  // === D-Pad con captura y liberación robusta ===
   const dpadButtons = document.querySelectorAll(".dpad-btn");
   dpadButtons.forEach((btn) => {
     const dx = Number(btn.dataset.dx);
@@ -2525,20 +2603,40 @@
       e.preventDefault();
       e.stopPropagation();
       inputUsed = e.pointerType === "touch" ? "touch" : "mouse";
+      activeDpadPointerId = e.pointerId;
+      try {
+        btn.setPointerCapture(e.pointerId);
+      } catch (_) {}
       joyDx = dx;
       joyDy = dy;
     });
 
     const stop = (e) => {
-      e.preventDefault();
+      if (
+        e &&
+        e.pointerId !== undefined &&
+        activeDpadPointerId !== null &&
+        e.pointerId !== activeDpadPointerId
+      )
+        return;
+      try {
+        if (
+          activeDpadPointerId !== null &&
+          btn.hasPointerCapture(activeDpadPointerId)
+        ) {
+          btn.releasePointerCapture(activeDpadPointerId);
+        }
+      } catch (_) {}
       if (joyDx === dx && joyDy === dy) {
         joyDx = 0;
         joyDy = 0;
       }
+      activeDpadPointerId = null;
     };
     btn.addEventListener("pointerup", stop);
     btn.addEventListener("pointercancel", stop);
     btn.addEventListener("pointerleave", stop);
+    btn.addEventListener("lostpointercapture", stop);
   });
 
   const btnBombMobile = document.getElementById("btn-bomb-mobile");

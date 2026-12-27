@@ -472,6 +472,27 @@ button:disabled {
   border-color: var(--muted);
 }
 
+.bomb-hint {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--panel) 95%, transparent);
+  border: 1px solid var(--scrap);
+  color: var(--scrap);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: clamp(11px, 2.5vw, 13px);
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+.bomb-hint.hidden {
+  display: none;
+}
+
 .lab-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -597,7 +618,6 @@ button:disabled {
   z-index: 20;
 }
 
-/* Pad redondo (D-Pad circular) */
 .dpad {
   display: grid;
   grid-template-columns: 42px 42px 42px;
@@ -619,7 +639,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .dpad-btn:active {
@@ -644,7 +664,6 @@ button:disabled {
   grid-row: 3;
 }
 
-/* Botón de bombas pegado a la derecha */
 .mobile-bomb-btn {
   position: relative;
   margin-left: auto;
@@ -689,14 +708,12 @@ button:disabled {
   box-shadow: none;
 }
 
-/* Mostrar controles táctiles SOLO durante la partida en celular/táctil */
 @media (hover: none) and (pointer: coarse), (max-width: 900px) {
   body.playing .mobile-controls {
     display: flex;
   }
 }
 
-/* VERTICAL (portrait): franja fija abajo afuera del mapa */
 @media (max-width: 900px) and (orientation: portrait),
   (pointer: coarse) and (orientation: portrait) {
   #wrap {
@@ -721,7 +738,6 @@ button:disabled {
   }
 }
 
-/* HORIZONTAL (landscape) en celular: mapa completo y controles flotantes transparentes */
 @media (orientation: landscape) and (max-height: 520px) {
   #wrap {
     height: calc(100dvh - 60px);
