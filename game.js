@@ -30,7 +30,7 @@
 
   const TELEMETRY_URL =
     "https://script.google.com/macros/s/AKfycbxJfmgldBK-EE47IEXcNM-uNJQsLJeqvdJ_KPQEsEBJHtJU5W_6LD4pw6-MEKDu2aZ9iQ/exec";
-  const GAME_VERSION = "v7.5.4";
+  const GAME_VERSION = "v7.5.5"; // la version
   document.title = `Life Harvest ${GAME_VERSION} — Arenas, Mapa Aleatorio, BFS + Sprint, Minas & Wrap`;
 
   document.querySelectorAll("[data-game-version]").forEach((element) => {
@@ -38,13 +38,23 @@
   });
 
   let runId = "",
-    inputUsed = "unknown";
+    inputUsed = "unknown",
+    bonusSack = null, // { x, y, pulse: 0 }
+    bonusSackSpawned = false;
+  let wineBottle = null,
+    wineSpawned = false,
+    dizzyTimer = 0, // cuenta hasta 1 segundo
+    dizzyMode = 0; // 0..3: distintas transformaciones de dirección
+
   const roundStats = {
     stunHits: 0,
     cherriesJ1: 0,
     cherriesBot: 0,
     bombsJ1: 0,
     bombsBot: 0,
+    bonusSackTaken: 0, // 1 = J1, -1 = Bot, 0 = nadie
+    bonusSackGain: 0, // +pts si J1, -pts si Bot
+    wineTaken: 0, // 1 = J1, -1 = Bot, 0 = nadie
   };
 
   // === Declaradas arriba para evitar ReferenceError (TDZ) en clearInputs() ===
@@ -208,6 +218,7 @@
   let wrapEdges = save.wrapEdges;
   const wrapToggle = document.getElementById("wrapToggle");
   wrapToggle.checked = wrapEdges;
+
   function applyWrapClass() {
     document.body.classList.toggle("wrap-on", wrapEdges);
   }
@@ -1026,6 +1037,33 @@
       }
     }
   }
+
+  function spawnBonusSack() {
+    if (bonusSackSpawned) return;
+    for (let i = 0; i < 30; i++) {
+      const x = Math.floor(Math.random() * (COLS - 4)) + 2;
+      const y = Math.floor(Math.random() * (ROWS - 4)) + 2;
+      if (grid[y][x] === 0 && Math.hypot(x - p1.x, y - p1.y) >= 6) {
+        bonusSack = { x, y, pulse: 0 };
+        bonusSackSpawned = true;
+        return;
+      }
+    }
+  }
+
+  function spawnWineBottle() {
+    if (wineSpawned) return;
+    for (let i = 0; i < 30; i++) {
+      const x = Math.floor(Math.random() * (COLS - 4)) + 2;
+      const y = Math.floor(Math.random() * (ROWS - 4)) + 2;
+      if (grid[y][x] === 0 && Math.hypot(x - p1.x, y - p1.y) >= 5) {
+        wineBottle = { x, y };
+        wineSpawned = true;
+        return;
+      }
+    }
+  }
+
   function tryPickCherry(p) {
     if (cherry.active && p.x === cherry.x && p.y === cherry.y) {
       cherry.active = false;
@@ -1187,7 +1225,8 @@
     else p.combo = 1;
     p.comboTimer = getComboWindow(p);
     if (p.combo > p.maxCombo) p.maxCombo = p.combo;
-    const pts = p.combo * (currentPhase === 3 ? 2 : 1);
+    const pts =
+      p.combo * (currentPhase === 3 ? 2 : 1) + (p.invertTimer > 0 ? 2 : 0);
     p.score += pts;
     p.scraps++;
     if (p.scraps % BOMB_SCRAPS_PER_CHARGE === 0) {
@@ -1200,12 +1239,14 @@
     addFloat(
       x,
       y,
-      `+${pts}${currentPhase === 3 ? "!" : ""}`,
-      currentPhase === 3
-        ? "#ffeb3b"
-        : p.combo > 1
-          ? cssVar("--scrap")
-          : p.color,
+      `+${pts}${p.invertTimer > 0 ? "🍷" : currentPhase === 3 ? "!" : ""}`,
+      p.invertTimer > 0
+        ? "#c084fc"
+        : currentPhase === 3
+          ? "#ffeb3b"
+          : p.combo > 1
+            ? cssVar("--scrap")
+            : p.color,
     );
     beep(520 + p.combo * 110, 0.08, "sine", 0.07, 760 + p.combo * 110);
     if (p === p1 && tutorial.active) {
@@ -1557,6 +1598,12 @@
 
     let target = null;
     if (
+      bonusSack &&
+      p2.cannibalTimer <= 0 &&
+      gridDist(bonusSack.x, bonusSack.y, p2.x, p2.y) <= 18
+    ) {
+      target = { x: bonusSack.x, y: bonusSack.y, t: "bonus" };
+    } else if (
       cherry.active &&
       p2.cannibalTimer <= 0 &&
       gridDist(cherry.x, cherry.y, p2.x, p2.y) <= 14
@@ -1629,6 +1676,10 @@
     let [dx, dy] = nextStepBFS(p2.x, p2.y, target.x, target.y, avoidX, avoidY);
     if (!dx && !dy) [dx, dy] = fallbackStep(p2, target.x, target.y);
 
+    if (p2.invertTimer > 0 && (dx || dy)) {
+      [dx, dy] = applyDizzy(dx, dy, dizzyMode);
+    }
+
     const beforeX = p2.x,
       beforeY = p2.y;
     let moved = false;
@@ -1673,6 +1724,21 @@
         phaseSfx(3);
         flash = 0.6;
       }
+    }
+  }
+
+  function applyDizzy(dx, dy, mode) {
+    switch (mode) {
+      case 0:
+        return [-dx, -dy]; // invertido total
+      case 1:
+        return [dy, -dx]; // rotado 90° horario
+      case 2:
+        return [-dy, dx]; // rotado 90° antihorario
+      case 3:
+        return [-dx, dy]; // espejo horizontal
+      default:
+        return [dx, dy];
     }
   }
 
@@ -1749,6 +1815,16 @@
       if (p.cannibalTimer > 0)
         p.cannibalTimer = Math.max(0, p.cannibalTimer - dt);
       if (p.sprintTimer > 0) p.sprintTimer = Math.max(0, p.sprintTimer - dt);
+      if (p.invertTimer > 0) p.invertTimer = Math.max(0, p.invertTimer - dt);
+      if (p1.invertTimer > 0 || p2.invertTimer > 0) {
+        dizzyTimer -= dt;
+        if (dizzyTimer <= 0) {
+          dizzyTimer = 1.0;
+          dizzyMode = (dizzyMode + 1 + Math.floor(Math.random() * 3)) % 4;
+          const targetP = p1.invertTimer > 0 ? p1 : p2;
+          addFloat(targetP.x, targetP.y - 1, "🌀!", "#c084fc");
+        }
+      }
       if (p.bombCd > 0) p.bombCd -= dt;
       updateBouncePhysics(p, dt);
     });
@@ -1784,6 +1860,9 @@
         if (keys["KeyA"] || keys["ArrowLeft"] || joyDx < -0.35) dx = -1;
         else if (keys["KeyD"] || keys["ArrowRight"] || joyDx > 0.35) dx = 1;
         if (dx || dy) {
+          if (p1.invertTimer > 0) {
+            [dx, dy] = applyDizzy(dx, dy, dizzyMode);
+          }
           movePlayer(p1, dx, dy);
           let baseInt = hunterMode === "p1" ? 0.065 : 0.085;
           if (p1.sprintTimer > 0) baseInt *= 0.65;
@@ -1807,6 +1886,62 @@
       tryPickCherry(p1);
       tryPickCherry(p2);
     }
+
+    // --- BONUSSACK ---
+    if (!bonusSackSpawned && (timeLeft <= 30 || p1.score >= 150)) {
+      spawnBonusSack();
+    }
+    if (bonusSack) {
+      for (const p of [p1, p2]) {
+        if (Math.hypot(p.x - bonusSack.x, p.y - bonusSack.y) < 0.85) {
+          const gained = Math.round(p.score * 0.5);
+          p.score += gained;
+          if (p === p1) {
+            roundStats.bonusSackTaken = 1;
+            roundStats.bonusSackGain = gained;
+            beep(880, 0.12, "triangle", 0.1, 1320);
+          } else {
+            roundStats.bonusSackTaken = -1; // se lo robó el bot
+            roundStats.bonusSackGain = -gained;
+            beep(320, 0.14, "sawtooth", 0.08, 180);
+          }
+          floats.push({
+            x: bonusSack.x,
+            y: bonusSack.y,
+            text: `x1.5! (+${gained})`,
+            color: p === p1 ? "#FFD700" : "#ff3b6b",
+            life: 1.2,
+          });
+          bonusSack = null;
+          break;
+        }
+      }
+    }
+    // --- WEINFLASCHE (Fernando Fernet) ---
+    if (!wineSpawned && timeLeft <= 40) {
+      spawnWineBottle();
+    }
+    if (wineBottle) {
+      for (const p of [p1, p2]) {
+        if (Math.hypot(p.x - wineBottle.x, p.y - wineBottle.y) < 0.85) {
+          p.invertTimer = 6.0;
+          dizzyTimer = 1.0;
+          dizzyMode = Math.floor(Math.random() * 4);
+          roundStats.wineTaken = p === p1 ? 1 : -1;
+          floats.push({
+            x: wineBottle.x * CELL + CELL / 2,
+            y: wineBottle.y * CELL,
+            text: "🍷 ¡MAREO!",
+            color: "#c084fc",
+            life: 1.2,
+          });
+          beep(300, 0.14, "sine", 0.09, 520);
+          wineBottle = null;
+          break;
+        }
+      }
+    }
+    // -----------------
 
     if (tutorial.active && timeLeft <= 2) finishTutorial(true);
 
@@ -1987,6 +2122,26 @@
           ctx.restore();
         }
       }
+    }
+
+    if (bonusSack) {
+      const bx = bonusSack.x * CELL + CELL / 2,
+        by = bonusSack.y * CELL + CELL / 2;
+      const pulse = 1 + Math.sin(now / 160) * 0.16;
+      ctx.save();
+      ctx.fillStyle = "#f2cc60";
+      ctx.shadowColor = "#f2cc60";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(bx, by, 8 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#0d1117";
+      ctx.font = `bold ${Math.max(9, Math.floor(CELL * 0.48))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("x1.5", bx, by + 0.5);
+      ctx.restore();
     }
 
     for (const b of bombs) {
@@ -2207,8 +2362,21 @@
     roundStats.cherriesBot = 0;
     roundStats.bombsJ1 = 0;
     roundStats.bombsBot = 0;
+    roundStats.bonusSackTaken = 0;
+    roundStats.bonusSackGain = 0;
+    roundStats.wineTaken = 0;
+    bonusSack = null;
+    bonusSackSpawned = false;
     bombs = [];
     bombHintShown = false;
+    wineBottle = null;
+    wineSpawned = false;
+    dizzyTimer = 0;
+    dizzyMode = 0;
+    p1.invertTimer = 0;
+    p2.invertTimer = 0;
+    p1.invertTimer = 0;
+    p2.invertTimer = 0;
     hideBombHint();
     p1.bombAmmo = 0;
     p1.bombCd = 0;
@@ -2332,36 +2500,34 @@
     renderBioAndRecord();
 
     enviarMetricas({
+      timestamp: new Date().toISOString(),
+      game_version: GAME_VERSION,
+      player_id: getPlayerId(),
+      run_id: runId,
+      device: getDeviceType(),
+      orientation: getOrientation(),
+      input: inputUsed,
       mode,
       arena,
-      arena_seed: arena === "random" ? (window.lastOrigamiSeed ?? "") : "",
-      wrap: wrapEdges,
-      j1_score: p1.score,
-      bot_score: p2.score,
-      winner:
-        p1.score > p2.score ? "J1" : p2.score > p1.score ? "Bot" : "Empate",
-      scraps: p1.scraps,
-      kills: p1.kills,
-      bites: p1.bites || 0,
-      wall_bonus: p1.wallBonusCount || 0,
-      sprints_bot: typeof botSprintCount !== "undefined" ? botSprintCount : 0,
-      device: getDeviceType(),
-      run_id: runId,
-      player_id: getPlayerId(),
-      game_version: GAME_VERSION,
-      match_number: save.totalGames,
-      input: inputUsed,
-      orientation: getOrientation(),
-      upgrades_total: Object.values(save.upgrades).reduce((t, l) => t + l, 0),
+      arena_seed: window.lastOrigamiSeed || "",
+      wrap_edges: wrapEdges ? 1 : 0,
+      hunter_mode: hunterMode,
+      won: won ? 1 : 0,
+      score_j1: p1.score,
+      score_bot: p2.score,
+      scraps_j1: p1.scraps,
+      scraps_bot: p2.scraps,
+      kills_j1: p1.kills,
+      kills_bot: p2.kills,
+      max_combo_j1: p1.maxCombo,
       stun_hits: roundStats.stunHits,
       cherries_j1: roundStats.cherriesJ1,
       cherries_bot: roundStats.cherriesBot,
-      bot_scraps: p2.scraps,
-      bot_kills: p2.kills,
-      bomb_ammo_j1: p1.bombAmmo || 0,
-      bomb_ammo_bot: p2.bombAmmo || 0,
-      bombs_planted_j1: roundStats.bombsJ1,
-      bombs_planted_bot: roundStats.bombsBot,
+      bombs_j1: roundStats.bombsJ1,
+      bombs_bot: roundStats.bombsBot,
+      bonus_sack_taken: roundStats.bonusSackTaken,
+      bonus_sack_gain: roundStats.bonusSackGain,
+      wine_taken: roundStats.wineTaken,
     });
 
     if (p1.score !== p2.score) {
