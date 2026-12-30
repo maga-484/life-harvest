@@ -1,6 +1,6 @@
-# 🦠 Life Harvest v7.5.4
+# 🦠 Life Harvest v7.5.5
 
-**Life Harvest** es un juego de acción rápida en navegador construido sobre las reglas del **Juego de la Vida de Conway**. En rondas de **60 segundos**, enfrentás a una IA adaptativa para cosechar células vivas, encadenar combos de restos, plantar **minas (bombitas)**, desatar el **Modo Caníbal** e invertir tu **Biomasa** en mejoras permanentes y skins.
+**Life Harvest** es un juego de acción rápida en navegador construido sobre las reglas del **Juego de la Vida de Conway**. En rondas de **60 segundos**, enfrentás a una IA adaptativa para cosechar células vivas, encadenar combos de restos, plantar **minas (bombitas)**, disputar el **Bonussack (x1.5)**, desatar el **Modo Caníbal** o arriesgarte con la **Weinflasche (modo mareo)** e invertir tu **Biomasa** en mejoras permanentes y skins.
 
 > **Sin dependencias externas:** compuesto por `index.html`, `styles.css` y `game.js`, listo para jugar en escritorio o celular (ideal para **GitHub Pages**).
 
@@ -50,6 +50,8 @@ https://maga-484.github.io/life-harvest/
   - **6 restos** → `x3`
   - **10 restos** → `x4`
   - Ventana base de `1.5s` (ampliable en el Laboratorio).
+- **💰 Bonussack (`x1.5`):** Aparece al llegar a `30s` restantes o `>= 150 pts`. Multiplica el puntaje acumulado del jugador (o del bot) por `1.5` (`+50%`). La IA lo disputa activamente mediante BFS dentro de un radio de `18` celdas.
+- **🍷 Weinflasche (modo mareo):** Botella violeta (`⇄`) que aparece en la Fase 2 (`<= 40s`). Durante `6s` cambia aleatoriamente el mapeo de dirección cada `1s` (para J1 y también para el bot si la agarra) a cambio de un bono de **`+2 pts`** por cada resto recogido mientras dura el efecto.
 - **💣 Minas / Bombitas:** Cada **4 restos** recogidos ganás **1 carga**. Se plantan con **`B`** o el botón táctil (`cooldown` de `3s`, mecha de `12s` y `1.5s` de gracia antes de armarse para el dueño). En móvil, un **doble toque** en el botón de bomba detona manualmente tus minas activas. Al explotar en radio `2`:
   - Convierte células verdes, rojas y **paredes** en restos amarillos.
   - Resta `2 pts` y aturde `1.0s` al rival si queda dentro del radio (también aturde levemente al dueño por autodaño, sin restarle puntos).
@@ -107,6 +109,16 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
 
 ## 📝 Historial de versiones
 
+- **v7.5.5**
+  - Nuevo ítem **Bonussack (`x1.5`)** que multiplica el puntaje acumulado (`+50%`), disputado activamente por el bot con prioridad BFS (`gridDist <= 18`).
+  - Nuevo ítem **Weinflasche (modo mareo)** que cambia la dirección al azar cada `1s` durante `6s` (aplica a J1 y al bot) y otorga `+2 pts` extra por resto recogido.
+  - Telemetría en Google Sheets actualizada con `bonus_sack_taken`, `bonus_sack_gain` y `wine_taken`.
+  - Diferenciación entre **FIEBRE x2** (Fase 3) y el multiplicador **`x1.5`** del Bonussack.
+- **v7.5.3.4**
+  - Corrección del desplazamiento de la página al usar flechas o Espacio dentro del iframe de itch.io (`preventDefault` en fase de captura y `overscroll-behavior: none`).
+- **v7.5.3**
+  - Versión unificada desde `GAME_VERSION` para el título, el menú y la telemetría.
+  - Skin **LCD Verde**, anteriormente llamada GameBoy, conservando compatibilidad con guardados existentes.
 - **v7.5.1**
   - Selector de control móvil: **Pad redondo (D-Pad)** o **Joystick flotante** (`lh-pad-mode`).
   - Detonación manual de minas en móvil mediante **doble toque** en el botón de bomba (`< 300ms`).
@@ -117,10 +129,3 @@ Calibrado mediante simulaciones _headless_ en Python (`250` partidas por arena, 
   - Calibración de balance por arena (`250` partidas simuladas por mapa).
   - Mapa procedural **Aleatorio** con simetría origami, validación BFS y suavizado de paredes aisladas.
   - Sistema de **minas / bombitas** con carga cada 4 restos, mecha de 12s y gracia de 1.5s para el dueño.
-- **v7.5.3**
-  - Versión unificada desde `GAME_VERSION` para el título, el menú y la telemetría.
-  - Skin **LCD Verde**, anteriormente llamada GameBoy, conservando compatibilidad con guardados existentes.
-- **v7.5.3.4**
-- Corrección del desplazamiento de la página al usar flechas o Espacio
-  dentro del iframe de itch.io (`preventDefault` en fase de captura y
-  `overscroll-behavior: none`).
